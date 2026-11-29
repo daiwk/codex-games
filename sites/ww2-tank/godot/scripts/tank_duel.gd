@@ -73,10 +73,50 @@ const BURST_DAMAGE_FACTOR := 0.63
 const WEB_LOCK_TIMEOUT_MS := 1250
 const WEB_PHASES := ["intro", "active", "paused", "result", "takeover", "switch"]
 const STAGE_LIGHTS := [
-	[Color("#6e9cbb"), Color("#d9dac0"), Color("#fff0cd"), Vector3(-43, -48, 0), 0.0040],
-	[Color("#597f9b"), Color("#ccd9db"), Color("#edf4fc"), Vector3(-47, 39, 0), 0.0055],
-	[Color("#638494"), Color("#c1d0cf"), Color("#f4f2e6"), Vector3(-53, -65, 0), 0.0048],
+	{"cloud": Color("#59646d"), "light": Color("#ced1cc"), "horizon": Color("#a0a7a5"),
+		"ambient": Color("#d8dcda"), "sun": Color("#eee2cf"), "sun_angle": Vector3(-43, -48, 0), "fog": 0.0053},
+	{"cloud": Color("#3f4c5c"), "light": Color("#b3bec7"), "horizon": Color("#909fac"),
+		"ambient": Color("#d1dbe2"), "sun": Color("#dae6ef"), "sun_angle": Vector3(-47, 39, 0), "fog": 0.0074},
+	{"cloud": Color("#485960"), "light": Color("#c4d1cd"), "horizon": Color("#9eadad"),
+		"ambient": Color("#d0dad8"), "sun": Color("#e0e9e4"), "sun_angle": Vector3(-53, -65, 0), "fog": 0.0061},
 ]
+
+const OVERCAST_SKY := """
+shader_type sky;
+
+uniform vec4 cloud_shadow : source_color;
+uniform vec4 cloud_light : source_color;
+uniform vec4 horizon : source_color;
+
+float hash_cell(vec2 point) {
+	vec3 h = fract(vec3(point.xyx) * 0.1031);
+	h += dot(h, h.yzx + 33.33);
+	return fract((h.x + h.y) * h.z);
+}
+
+float cloud_noise(vec2 uv) {
+	vec2 cell = floor(uv);
+	vec2 blend = smoothstep(vec2(0.0), vec2(1.0), fract(uv));
+	return mix(
+		mix(hash_cell(cell), hash_cell(cell + vec2(1.0, 0.0)), blend.x),
+		mix(hash_cell(cell + vec2(0.0, 1.0)), hash_cell(cell + vec2(1.0)), blend.x),
+		blend.y
+	);
+}
+
+void sky() {
+	float height = max(0.0, EYEDIR.y);
+	vec2 weather = EYEDIR.xz / (0.30 + height) + vec2(9.1, -2.4);
+	weather = vec2(weather.x + 0.25 * weather.y, weather.y * 1.57);
+	float cloud = 0.61 * cloud_noise(weather * 1.20);
+	cloud += 0.27 * cloud_noise(weather * 2.93 + vec2(6.0, -1.0));
+	cloud += 0.12 * cloud_noise(weather * 6.11);
+	float cover = smoothstep(0.15, 0.85, cloud);
+	vec3 layers = mix(cloud_shadow.rgb, cloud_light.rgb, cover);
+	float opacity = smoothstep(0.013, 0.42, height);
+	COLOR = mix(horizon.rgb, layers, opacity);
+}
+"""
 
 enum Phase { INTRO, ACTIVE, PAUSED, RESULT, TAKEOVER, SWITCH }
 
@@ -95,6 +135,7 @@ var _region := 0
 var _hud: DuelHUD
 var _camera: Camera3D
 var _environment: Environment
+var _sky_material: ShaderMaterial
 var _sun: DirectionalLight3D
 var _round: Node3D
 var _effects: Effects
@@ -269,23 +310,27 @@ func _rect_coordinates(rects: Array[Rect2]) -> Array:
 func _build_view() -> void:
 	var lighting := WorldEnvironment.new()
 	_environment = Environment.new()
-	var sky_material := ProceduralSkyMaterial.new()
-	sky_material.ground_bottom_color = Color("#60644b")
+	var shader := Shader.new()
+	shader.code = OVERCAST_SKY
+	_sky_material = ShaderMaterial.new()
+	_sky_material.shader = shader
 	var sky := Sky.new()
-	sky.sky_material = sky_material
+	sky.radiance_size = Sky.RADIANCE_SIZE_64
+	sky.sky_material = _sky_material
 	_environment.background_mode = Environment.BG_SKY
 	_environment.sky = sky
 	_environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	_environment.ambient_light_color = Color("#e1e5db")
-	_environment.ambient_light_energy = 0.55
+	_environment.ambient_light_energy = 0.65
 	_environment.fog_enabled = true
-	_environment.fog_sky_affect = 0.28
+	_environment.fog_sky_affect = 0.0
 	lighting.environment = _environment
 	add_child(lighting)
 
 	_sun = DirectionalLight3D.new()
-	_sun.light_energy = 0.78
+	_sun.light_energy = 0.47
 	_sun.shadow_enabled = true
+	_sun.shadow_opacity = 0.78
+	_sun.shadow_blur = 1.35
 	_sun.directional_shadow_max_distance = 110.0
 	add_child(_sun)
 
@@ -300,16 +345,15 @@ func _build_view() -> void:
 
 
 func _set_stage_lighting() -> void:
-	var palette: Array = STAGE_LIGHTS[_region]
-	var sky_material := _environment.sky.sky_material as ProceduralSkyMaterial
-	var horizon: Color = palette[1]
-	sky_material.sky_top_color = palette[0]
-	sky_material.sky_horizon_color = horizon
-	sky_material.ground_horizon_color = horizon.darkened(0.10)
-	_environment.fog_light_color = horizon
-	_environment.fog_density = palette[4]
-	_sun.light_color = palette[2]
-	_sun.rotation_degrees = palette[3]
+	var palette: Dictionary = STAGE_LIGHTS[_region]
+	_sky_material.set_shader_parameter("cloud_shadow", palette["cloud"])
+	_sky_material.set_shader_parameter("cloud_light", palette["light"])
+	_sky_material.set_shader_parameter("horizon", palette["horizon"])
+	_environment.ambient_light_color = palette["ambient"]
+	_environment.fog_light_color = palette["horizon"]
+	_environment.fog_density = palette["fog"]
+	_sun.light_color = palette["sun"]
+	_sun.rotation_degrees = palette["sun_angle"]
 
 
 func _build_ai_grid() -> void:

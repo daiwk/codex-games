@@ -18,10 +18,11 @@ from acclaim_motion import Acclaim, between
 from gltf_tools import GLB, write_glb
 
 ROOT = Path(__file__).resolve().parents[1]
-SOURCES = ROOT / 'source-assets/animations/cmu-locomotion'
-BASELINE = ROOT / 'source-assets/animations/runtime-baselines/zhaoyun-before-recorded-gaits.glb'
-RUNTIME = ROOT / 'godot/assets/characters/zhaoyun.glb'
-MANIFEST = ROOT / 'godot/assets/characters/animation_manifest.json'
+REPO = ROOT.parents[1]
+SOURCES = REPO / 'shared-assets/source/wenfeng-web/animations/cmu-locomotion'
+BASELINE = REPO / 'shared-assets/source/wenfeng-web/animations/runtime-baselines/zhaoyun-before-recorded-gaits.glb'
+RUNTIME = REPO / 'shared-assets/runtime/wenfeng-web/assets/characters/zhaoyun.glb'
+MANIFEST = REPO / 'shared-assets/runtime/wenfeng-web/assets/characters/animation_manifest.json'
 BASELINE_SHA256 = '707628b708ab34526ae16dac1c3c735530f962191af47e5219de6c7c5f08a2b8'
 REFERENCE_OUTPUT_SHA256 = '23ba8aabd2bafa6d06ff9332008b1828fa27d1d56d9f1def85ea0acc3dfafe29'
 ACTOR_SCALE = 1.98
@@ -212,17 +213,17 @@ def main():
         'retreat_speed': clips['DuelMocapWalkBack']['game_speed_mps'],
         'step_intervals': {logical: clips[alias]['actual_runtime_cycle_seconds'] / 2.
                            for logical, alias in [('Run', 'DuelMocapRun'), ('WalkBack', 'DuelMocapWalkBack')]},
-        'source': 'CMU 09_01 + 136_25; see source-assets/animations/cmu-locomotion/SOURCE.json',
+        'source': 'CMU 09_01 + 136_25; see shared-assets/source/wenfeng-web/animations/cmu-locomotion/SOURCE.json',
         'processing': 'Fixed anatomical/foot reference retarget; original source rotation curves; uniform time scale and one constant whole-body height per clip.',
     }
     manifest['zhaoyun']['recorded_locomotion'] = {
         'baker': 'tools/prepare_recorded_locomotion.py', 'baker_sha256': sha256(__file__),
-        'baseline': str(BASELINE.relative_to(ROOT)), 'baseline_sha256': BASELINE_SHA256,
+        'baseline': str(BASELINE.relative_to(REPO)), 'baseline_sha256': BASELINE_SHA256,
         'runtime_sha256': runtime_sha, 'existing_animation_count': 46,
         'existing_binary_bytes_retained': len(model.bin), 'mode': 'append_only',
         'actor_scale': ACTOR_SCALE, 'configuration': CONFIG,
         'duel_foot_aliases': {'Run': 'DuelMocapRun', 'WalkBack': 'DuelMocapWalkBack'},
-        'license_archive': 'source-assets/animations/cmu-locomotion/SOURCE.json',
+        'license_archive': 'shared-assets/source/wenfeng-web/animations/cmu-locomotion/SOURCE.json',
     }
     manifest_path.parent.mkdir(parents=True, exist_ok=True)
     manifest_path.write_text(json.dumps(manifest, indent=2, ensure_ascii=False) + '\n')

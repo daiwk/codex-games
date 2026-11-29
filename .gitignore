@@ -12,3 +12,8 @@ node_modules/
 !sites/wenfeng-web/godot/qa/.gdignore
 *.log
 .cleanup-backup-location
+/sites/ww2-tank/godot/assets/
+/sites/wenfeng-web/godot/assets/
+/sites/wenfeng-web/godot/onehand_saber.glb
+/sites/wenfeng-web/godot/onehand_sword.glb
+/shared-assets/local/

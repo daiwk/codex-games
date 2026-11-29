@@ -19,8 +19,8 @@ From `sites/wenfeng-web`, with Python/NumPy/SciPy/Pillow available:
 
 ```sh
 python3 tools/xuchu_ual1_lab/prepare.py \
-  --baseline source-assets/animations/runtime-baselines/xuchu-before-source-heavy.glb \
-  --manifest source-assets/animations/runtime-baselines/manifest-before-xuchu-source-heavy.json \
+  --baseline ../../shared-assets/source/wenfeng-web/animations/runtime-baselines/xuchu-before-source-heavy.glb \
+  --manifest ../../shared-assets/source/wenfeng-web/animations/runtime-baselines/manifest-before-xuchu-source-heavy.json \
   --output-dir /tmp/xu-ual1-assets
 ```
 

@@ -9,14 +9,14 @@ python3 -B tools/prepare_xuchu_heavy.py --output-dir /tmp/xu-heavy-assets
 
 The destination must be new and outside the repository. The wrapper reads the
 archived original Xu model and animation/grip manifest from
-`source-assets/animations/runtime-baselines/`, reproduces the frozen FK model,
+`../../shared-assets/source/wenfeng-web/animations/runtime-baselines/`, reproduces the frozen FK model,
 then applies this character-fit preparation and builds the animation library.
 It verifies every released GLB and sidecar hash. Captures, temporary source
 projects, Godot caches and rendered trajectories are not generation inputs.
 
 The three files in the resulting `runtime/` reproduce the installed character
-and motion library. Copy `xuchu.glb` to `godot/assets/characters/`, and the other
-two files to `godot/assets/motion/`. Keep both committed `.glb.import` profiles:
+and motion library. Copy `xuchu.glb` to `../../shared-assets/runtime/wenfeng-web/assets/characters/`, and the other
+two files to `../../shared-assets/runtime/wenfeng-web/assets/motion/`. Keep both committed `.glb.import` profiles:
 120 Hz, immutable tracks retained, optimizer/compression disabled. Rebuild Web
 after importing. Reproducing these same bytes requires no manifest change.
 

@@ -18,7 +18,7 @@ from scipy.spatial.transform import Rotation as Rotation
 from gltf_tools import GLB, compact_buffers, write_glb
 from prepare_polearms import fit_polearm_hands
 
-ROOT = Path(__file__).resolve().parents[1] / "godot"
+RUNTIME = Path(__file__).resolve().parents[3] / "shared-assets/runtime/wenfeng-web"
 HZ = 60
 SCALE = 1.98
 PREFIX = "GuanCrescent"
@@ -489,7 +489,7 @@ def bake_group(inputs):
 
 
 def main():
-    path = ROOT / "assets/characters/guanyu.glb"
+    path = RUNTIME / "assets/characters/guanyu.glb"
     manifest_path = path.parent / "animation_manifest.json"
     manifest = json.loads(manifest_path.read_text())
     glb = GLB(path)
@@ -562,7 +562,7 @@ def main():
         "reference": "Public Phantom Blade Zero Crescent Blade demonstrations, used as choreography reference",
     }
     manifest_path.write_text(json.dumps(manifest, indent=2) + "\n")
-    meta = ROOT / "assets/motion/guanyu_crescent.json"
+    meta = RUNTIME / "assets/motion/guanyu_crescent.json"
     meta.write_text(json.dumps(result, separators=(",", ":")) + "\n")
 
 

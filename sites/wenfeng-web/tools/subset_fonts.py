@@ -20,7 +20,8 @@ from fontTools.ttLib import TTFont
 
 
 ROOT = Path(__file__).resolve().parents[1]
-FONT_DIR = ROOT / "godot/assets/fonts"
+REPO = ROOT.parents[1]
+FONT_DIR = REPO / "shared-assets/runtime/wenfeng-web/assets/fonts"
 CACHE_DIR = ROOT / ".cache/fonts"
 ASCII = set(range(0x20, 0x7F))
 WEB_SUFFIXES = {".html", ".js", ".mjs", ".css", ".gd"}
@@ -79,7 +80,7 @@ def coverage(path, required, source, old=None):
     missing = required - cmap
     if missing:
         raise RuntimeError(f"{path.name} lacks required characters: {describe(missing)}")
-    return {"file": str(path.relative_to(ROOT)), "bytes": path.stat().st_size,
+    return {"file": str(path.relative_to(REPO)), "bytes": path.stat().st_size,
             "cmap_codepoints": len(cmap), "source_han": len({c for c in source if is_han(c)}),
             "missing_han": describe({c for c in source - cmap if is_han(c)}),
             "old_cmap_retained": len(old) if old is not None else None,

@@ -58,6 +58,7 @@ void fragment() {
 	float broad = grain(p * 0.112);
 	float fine = mix(grain(p * 4.6), 0.5, smoothstep(0.017, 0.27, footprint));
 	float grit = mix(grain(p * 12.0), 0.5, smoothstep(0.015, 0.105, footprint));
+	float mottled = grain(vec2(p.x * 0.035 + p.y * 0.014, p.y * 0.043));
 	float verge = 0.58 * grain(p * 0.55) + 0.24 * broad;
 	vec3 open_ground = vec3(0.0);
 	vec3 hill_ground = vec3(0.0);
@@ -70,18 +71,20 @@ void fragment() {
 		float farm_track = abs(p.x + 23.0 - 2.3 * sin(p.y * 0.086));
 		float gravel = max(track(main_track, 4.0, verge), track(side_track, 3.1, verge));
 		gravel = max(gravel, track(farm_track, 2.7, verge) * 0.87);
-		vec3 green = mix(vec3(0.205, 0.265, 0.112), vec3(0.409, 0.416, 0.202), broad);
+		vec3 green = mix(vec3(0.143, 0.179, 0.109), vec3(0.286, 0.324, 0.212), broad);
 		float wheat_field = smoothstep(9.0, 11.0, p.x + 0.16 * p.y) * (1.0 - smoothstep(33.0, 35.0, p.x));
 		wheat_field *= 1.0 - smoothstep(28.0, 33.0, abs(p.y));
 		float furrows = sin((p.x * 0.86 + p.y * 0.42) * 4.6) * (1.0 - smoothstep(0.13, 0.56, footprint));
-		vec3 wheat = mix(vec3(0.44, 0.355, 0.164), vec3(0.66, 0.542, 0.282), broad) * (1.0 + 0.12 * furrows);
+		vec3 wheat = mix(vec3(0.30, 0.25, 0.152), vec3(0.54, 0.452, 0.287), broad) * (1.0 + 0.12 * furrows);
 		float ploughed = smoothstep(9.0, 11.0, p.y - 0.2 * p.x) * smoothstep(-34.0, -32.0, p.x);
 		ploughed *= (1.0 - smoothstep(-23.0, -20.0, p.x)) * (1.0 - smoothstep(24.0, 26.0, p.y));
-		vec3 soil = mix(vec3(0.308, 0.234, 0.127), vec3(0.44, 0.336, 0.191), broad);
+		vec3 soil = mix(vec3(0.184, 0.154, 0.116), vec3(0.37, 0.301, 0.218), broad);
 		green = mix(mix(green, wheat, wheat_field), soil * (1.0 + 0.14 * furrows), ploughed);
-		vec3 road = mix(vec3(0.409, 0.318, 0.226), vec3(0.60, 0.480, 0.337), broad);
-		float ruts = (1.0 - smoothstep(0.19, 0.57, abs(main_track - 1.16))) * gravel;
-		open_ground = mix(green, road * (1.0 - 0.16 * ruts), gravel);
+		vec3 road = mix(vec3(0.241, 0.195, 0.145), vec3(0.426, 0.358, 0.273), broad);
+		float ruts = (1.0 - smoothstep(0.21, 0.64, abs(main_track - 1.16))) * gravel;
+		float standing_water = ruts * smoothstep(0.38, 0.74, broad + 0.16 * fine);
+		road = mix(road * (1.0 - 0.19 * ruts), vec3(0.18, 0.19, 0.183), standing_water * 0.55);
+		open_ground = mix(green, road, gravel);
 	}
 	if (uplands > 0.0 && coastal < 1.0) {
 		float main_track = campaign_map ? abs(p.x - campaign_road(p.y)) : abs(p.x - (4.5 + 11.5 * sin(p.y * 0.075)));
@@ -96,11 +99,11 @@ void fragment() {
 		gravel = max(gravel, track(crossing, 2.5, verge) * 0.86);
 		float slope = 1.0 - abs(normalize(world_normal).y);
 		float strata = 0.5 + 0.5 * sin(world_at.y * 3.5 + p.x * 0.12 + p.y * 0.24 + broad * 1.85);
-		vec3 moss = mix(vec3(0.168, 0.224, 0.125), vec3(0.334, 0.357, 0.202), broad);
-		vec3 slate = mix(vec3(0.345, 0.326, 0.281), vec3(0.57, 0.528, 0.432), broad);
+		vec3 moss = mix(vec3(0.117, 0.153, 0.103), vec3(0.239, 0.274, 0.208), broad);
+		vec3 slate = mix(vec3(0.263, 0.274, 0.258), vec3(0.445, 0.467, 0.442), broad);
 		slate *= 0.87 + 0.13 * strata;
 		float rock = smoothstep(0.073, 0.175, slope + 0.045 * broad + 0.026 * strata);
-		vec3 road = mix(vec3(0.353, 0.303, 0.229), vec3(0.54, 0.486, 0.390), broad);
+		vec3 road = mix(vec3(0.236, 0.220, 0.199), vec3(0.426, 0.403, 0.357), broad);
 		hill_ground = mix(mix(moss, slate, rock), road, gravel);
 	}
 	if (coastal > 0.0) {
@@ -109,18 +112,18 @@ void fragment() {
 		float shore = coast_distance(p);
 		float dry = 1.0 - smoothstep(-12.0, -1.0, shore + 1.5 * broad);
 		float dune = smoothstep(-24.0, -17.0, shore + 1.8 * broad);
-		vec3 wet_sand = mix(vec3(0.39, 0.32, 0.245), vec3(0.52, 0.47, 0.378), broad);
-		vec3 dry_sand = mix(vec3(0.58, 0.493, 0.351), vec3(0.75, 0.660, 0.482), broad);
+		vec3 wet_sand = mix(vec3(0.297, 0.267, 0.218), vec3(0.46, 0.420, 0.345), broad);
+		vec3 dry_sand = mix(vec3(0.446, 0.390, 0.308), vec3(0.63, 0.564, 0.466), broad);
 		float ripple = sin((p.y + 0.8 * broad + p.x * 0.23) * 5.7) * (1.0 - smoothstep(0.07, 0.38, footprint));
 		vec3 sand = mix(wet_sand, dry_sand, dry) * (1.0 + 0.055 * ripple);
-		vec3 scrub = mix(vec3(0.265, 0.315, 0.153), vec3(0.435, 0.438, 0.255), broad);
+		vec3 scrub = mix(vec3(0.149, 0.180, 0.123), vec3(0.318, 0.335, 0.242), broad);
 		float inland = 1.0 - smoothstep(-44.0, -27.5, shore + 2.6 * broad);
 		float approach = max(track(abs(p.x + 13.0 - p.y * 0.21), 3.8, verge), track(abs(p.x - 15.0 + p.y * 0.19), 3.8, verge));
 		float dune_lanes = mix(1.0, 1.0 - approach * 0.82, smoothstep(-33.0, -19.0, shore));
 		coast_ground = mix(sand, scrub, max(inland * dune_lanes, (1.0 - dune) * 0.32 * smoothstep(-37.0, -22.0, shore) * broad));
 		if (campaign_map) {
 			float inland_road = track(through_track, 4.0, verge) * smoothstep(4.0, 19.0, p.y);
-			coast_ground = mix(coast_ground, mix(vec3(0.43, 0.37, 0.255), sand, 0.42), inland_road);
+			coast_ground = mix(coast_ground, mix(vec3(0.333, 0.302, 0.252), sand, 0.42), inland_road);
 		}
 		float scar = min(
 			length((p - vec2(-25.0, -15.0)) * vec2(0.88, 1.0)),
@@ -130,7 +133,7 @@ void fragment() {
 		coast_ground *= 1.0 - 0.32 * (1.0 - smoothstep(0.65, 1.67, scar + 0.13 * (fine - 0.5)));
 	}
 	vec3 ground = mix(mix(open_ground, hill_ground, uplands), coast_ground, coastal);
-	ALBEDO = ground * (0.91 + 0.13 * fine + 0.04 * grit);
+	ALBEDO = ground * (0.82 + 0.17 * fine + 0.05 * grit + 0.14 * mottled);
 	ROUGHNESS = 1.0;
 }
 """
@@ -161,12 +164,12 @@ void fragment() {
 		* cos(sea_at.y * 0.53 - sea_at.x * 0.58 + TIME * 1.21);
 	float water_grain = 1.0 - smoothstep(0.28, 1.03, footprint);
 	float deep = smoothstep(1.0, 23.0, edge);
-	vec3 water = mix(vec3(0.148, 0.400, 0.389), vec3(0.065, 0.235, 0.295), deep);
+	vec3 water = mix(vec3(0.140, 0.252, 0.256), vec3(0.084, 0.159, 0.188), deep);
 	water *= 1.0 + 0.08 * ripple * water_grain;
 	float foam = max(breaker * (0.52 + 0.22 * water_grain * ripple), smoothstep(0.93, 0.99, ripple) * 0.12 * water_grain);
-	ALBEDO = mix(water, vec3(0.80, 0.86, 0.79), foam);
-	ROUGHNESS = 0.47 + 0.38 * foam;
-	SPECULAR = 0.34;
+	ALBEDO = mix(water, vec3(0.69, 0.75, 0.74), foam);
+	ROUGHNESS = 0.56 + 0.32 * foam;
+	SPECULAR = 0.29;
 }
 """
 

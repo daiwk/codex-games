@@ -20,7 +20,7 @@
 
 难度影响沿途遭遇、登陆部队和敌军武器，友军始终按 10 辆坦克、20 名步兵、5 架飞机出发。暂停或结算时可以更换难度，重新从平原出发。
 
-macOS 双击 `play.command` 启动。也可以用 Godot 4 导入 `godot/project.godot`，按 **F6** 运行 `main.tscn`，或按 **F5** 运行项目。已用 Godot 4.7.2 验证。
+macOS 双击 `play.command` 启动，脚本会同步模型。要直接在 Godot 编辑器中打开项目，请先从仓库根目录执行 `python3 tools/materialize_assets.py ww2-tank`，再导入 `godot/project.godot`。按 **F6** 运行 `main.tscn`，或按 **F5** 运行项目。已用 Godot 4.7.2 验证。
 
 ## 网页版
 
@@ -52,6 +52,6 @@ python3 -m http.server 8000 --bind 127.0.0.1 --directory dist
 | 暂停 | Esc，点击按钮继续 |
 | 从平原重新开始整场任务 | R |
 
-`source-assets/` 保存原始素材。`godot/assets/` 是游戏使用的副本，坦克的车体、炮塔和炮管可以分别转动。
+构建使用仓库根目录下 `shared-assets/runtime/ww2-tank/` 的模型与贴图。已生成的本地原件集中在 `shared-assets/local/ww2-tank/`，部署使用独立的 `dist/` 产物。
 
 步枪道具采用 Lucian Pavel 发布的 CC0 1.0 模型，经转换和贴图优化后用于游戏。[OpenGameArt 素材页](https://opengameart.org/node/68099)

@@ -7,15 +7,16 @@ signal selection_requested
 signal takeover_requested(index: int)
 signal switch_cancelled
 
-const INK := Color("18201b")
-const SURFACE := Color("202920f5")
-const LINE := Color("636956")
-const PAPER := Color("f3e5c8")
-const SUBTLE := Color("bac0a7")
-const BRASS := Color("e8bc70")
-const ALLIED := Color("9fd8c4")
-const OPPONENT := Color("e59a7e")
-const WARNING := Color("ffc275")
+const INK := Color("#121c22")
+const SURFACE := Color("#16242ceb")
+const SLATE := Color("#24333b")
+const LINE := Color("#566a72")
+const PAPER := Color("#e9e4d6")
+const SUBTLE := Color("#b4c0bd")
+const BRASS := Color("#dfb471")
+const ALLIED := Color("#a3c7bb")
+const OPPONENT := Color("#d49582")
+const WARNING := Color("#f4c17d")
 const BUNDLED_FONT := preload("res://assets/fonts/StonewallSans.otf")
 const DifficultySelection := preload("res://scripts/difficulty_selection.gd")
 const TANK_CONTROLS := "WASD 驾驶   鼠标瞄准   空格开火   Q 切换   Tab 鼠标"
@@ -32,13 +33,13 @@ class AimReticle extends Control:
 	var aligned := false
 
 	func _draw() -> void:
-		var tint := Color("f4d69c") if aligned else Color("fff2d4a8")
-		var outline := Color("171e18d9")
-		draw_arc(Vector2.ZERO, 11.0, 0.0, TAU, 32, outline, 3.0, true)
-		draw_arc(Vector2.ZERO, 11.0, 0.0, TAU, 32, tint, 1.25, true)
+		var tint := BRASS if aligned else Color("#e9e4d6b5")
+		var outline := Color("#121c22d9")
+		draw_arc(Vector2.ZERO, 9.0, 0.0, TAU, 32, outline, 2.5, true)
+		draw_arc(Vector2.ZERO, 9.0, 0.0, TAU, 32, tint, 1.0, true)
 		for axis in [Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2.DOWN]:
-			draw_line(axis * 14.0, axis * 20.0, outline, 4.0, true)
-			draw_line(axis * 14.0, axis * 20.0, tint, 2.0, true)
+			draw_line(axis * 12.0, axis * 18.0, outline, 3.5, true)
+			draw_line(axis * 12.0, axis * 18.0, tint, 1.5, true)
 		if aligned:
 			draw_circle(Vector2.ZERO, 2.0, tint)
 
@@ -422,8 +423,8 @@ func _build_board() -> void:
 	_board.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_root.add_child(_board)
 	_board.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var player_panel := _panel(_board, Control.PRESET_TOP_LEFT, Rect2(30, 24, 277, 74))
-	_player_number = _label("100 / 100", 16, PAPER)
+	var player_panel := _panel(_board, Control.PRESET_TOP_LEFT, Rect2(24, 20, 258, 56))
+	_player_number = _label("100 / 100", 15, PAPER)
 	_player_health = _bar(100.0, ALLIED)
 	_player_title = _health_display(player_panel, "玩家坦克", ALLIED, _player_number, _player_health)
 	_build_mission_panels()
@@ -435,19 +436,28 @@ func _build_board() -> void:
 
 
 func _build_mission_panels() -> void:
-	var center := _panel(_board, Control.PRESET_CENTER_TOP, Rect2(-188, 24, 376, 105))
+	var command_stack := VBoxContainer.new()
+	command_stack.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	command_stack.add_theme_constant_override("separation", 7)
+	_board.add_child(command_stack)
+	command_stack.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	command_stack.offset_left = -176
+	command_stack.offset_top = 20
+	command_stack.offset_right = 176
+	command_stack.offset_bottom = 20
+	var center := _surface_panel(command_stack)
 	var center_stack := VBoxContainer.new()
-	center_stack.add_theme_constant_override("separation", 2)
+	center_stack.add_theme_constant_override("separation", 1)
 	center.add_child(center_stack)
-	_region_label = _label("", 16, PAPER)
+	_region_label = _label("", 14, SUBTLE)
 	_region_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	center_stack.add_child(_region_label)
-	_objective_title = _label("", 21, BRASS)
+	_objective_title = _label("", 20, BRASS)
 	_objective_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_objective_title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	center_stack.add_child(_objective_title)
 	var mission_details := HBoxContainer.new()
-	mission_details.add_theme_constant_override("separation", 12)
+	mission_details.add_theme_constant_override("separation", 10)
 	mission_details.alignment = BoxContainer.ALIGNMENT_CENTER
 	center_stack.add_child(mission_details)
 	_clock = _label("00:00", 14, PAPER)
@@ -470,48 +480,48 @@ func _build_mission_panels() -> void:
 	set_mission("平原", "沿路线推进")
 	set_mission_bearing(NAN)
 
-	var unit_panel := _panel(_board, Control.PRESET_TOP_RIGHT, Rect2(-307, 24, 277, 124))
+	var unit_panel := _panel(_board, Control.PRESET_TOP_RIGHT, Rect2(-274, 20, 250, 111))
 	var unit_counts := GridContainer.new()
 	unit_counts.columns = 2
 	unit_counts.add_theme_constant_override("h_separation", 16)
-	unit_counts.add_theme_constant_override("v_separation", 3)
+	unit_counts.add_theme_constant_override("v_separation", 2)
 	unit_panel.add_child(unit_counts)
-	var allies := _label("友军", 17, ALLIED)
+	var allies := _label("友军", 16, ALLIED)
 	allies.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	unit_counts.add_child(allies)
-	unit_counts.add_child(_label("敌军", 17, OPPONENT))
-	_ally_count = _label("", 16, PAPER)
+	unit_counts.add_child(_label("敌军", 16, OPPONENT))
+	_ally_count = _label("", 15, PAPER)
 	_ally_count.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	unit_counts.add_child(_ally_count)
-	_enemy_count = _label("", 16, PAPER)
+	_enemy_count = _label("", 15, PAPER)
 	_enemy_count.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	unit_counts.add_child(_enemy_count)
-	_allied_support = _label("", 16, SUBTLE)
+	_allied_support = _label("", 15, SUBTLE)
 	unit_counts.add_child(_allied_support)
-	_enemy_support = _label("", 16, SUBTLE)
+	_enemy_support = _label("", 15, SUBTLE)
 	unit_counts.add_child(_enemy_support)
 	set_support_counts(_allied_slots.y, 0, _allied_slots.z, 0)
 
-	_boss_panel = _panel(_board, Control.PRESET_CENTER_TOP, Rect2(-185, 137, 370, 66))
-	_boss_number = _label("", 16, PAPER)
+	_boss_panel = _surface_panel(command_stack)
+	_boss_number = _label("", 15, PAPER)
 	_boss_health = _bar(1.0, OPPONENT)
 	_health_display(_boss_panel, "敌军首领", OPPONENT, _boss_number, _boss_health)
 	_boss_panel.hide()
-	_boss_ability_panel = _panel(_board, Control.PRESET_CENTER_TOP, Rect2(-185, 209, 370, 46))
-	_boss_ability_style = _style(SURFACE, LINE, 8, 9.0)
+	_boss_ability_panel = _surface_panel(command_stack)
+	_boss_ability_style = _style(SURFACE, LINE, 7.0)
 	_boss_ability_panel.add_theme_stylebox_override("panel", _boss_ability_style)
 	var ability_row := HBoxContainer.new()
 	ability_row.add_theme_constant_override("separation", 12)
 	_boss_ability_panel.add_child(ability_row)
-	_boss_ability_title = _label("", 17, OPPONENT)
+	_boss_ability_title = _label("", 15, OPPONENT)
 	_boss_ability_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	ability_row.add_child(_boss_ability_title)
-	_boss_ability_status = _label("", 16, PAPER)
+	_boss_ability_status = _label("", 15, PAPER)
 	ability_row.add_child(_boss_ability_status)
 	_boss_ability_panel.hide()
-	_supply_panel = _panel(_board, Control.PRESET_CENTER_TOP, Rect2(-198, 264, 396, 46))
-	_supply_panel.add_theme_stylebox_override("panel", _style(SURFACE, ALLIED, 8, 9.0))
-	_supply_notice = _label("", 16, ALLIED)
+	_supply_panel = _surface_panel(command_stack)
+	_supply_panel.add_theme_stylebox_override("panel", _style(SURFACE, ALLIED, 7.0))
+	_supply_notice = _label("", 15, ALLIED)
 	_supply_notice.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_supply_notice.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	_supply_panel.add_child(_supply_notice)
@@ -519,44 +529,44 @@ func _build_mission_panels() -> void:
 
 
 func _build_battle_footer() -> void:
-	_building_panel = _panel(_board, Control.PRESET_CENTER_BOTTOM, Rect2(-158, -151, 316, 67))
-	_building_number = _label("", 16, PAPER)
+	_building_panel = _panel(_board, Control.PRESET_CENTER_BOTTOM, Rect2(-148, -137, 296, 55))
+	_building_number = _label("", 15, PAPER)
 	_building_health = _bar(1.0, BRASS)
 	_building_title = _health_display(_building_panel, "建筑耐久", BRASS, _building_number, _building_health)
 	_building_panel.hide()
-	_bomb_panel = _panel(_board, Control.PRESET_BOTTOM_RIGHT, Rect2(-275, -72, 245, 52))
+	_bomb_panel = _panel(_board, Control.PRESET_BOTTOM_RIGHT, Rect2(-244, -69, 220, 46))
 	var bomb_row := HBoxContainer.new()
 	_bomb_panel.add_child(bomb_row)
-	var bomb_title := _label("B  投弹", 17, BRASS)
+	var bomb_title := _label("B  投弹", 16, BRASS)
 	bomb_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	bomb_row.add_child(bomb_title)
 	_bomb_status = _label("", 15, PAPER)
 	bomb_row.add_child(_bomb_status)
 	_bomb_panel.hide()
-	var footer := _panel(_board, Control.PRESET_CENTER_BOTTOM, Rect2(-307, -72, 614, 52))
+	var footer := _panel(_board, Control.PRESET_CENTER_BOTTOM, Rect2(-289, -69, 578, 46))
 	var footer_row := HBoxContainer.new()
-	footer_row.add_theme_constant_override("separation", 17)
+	footer_row.add_theme_constant_override("separation", 15)
 	footer.add_child(footer_row)
-	_controls = _label(TANK_CONTROLS, 15, SUBTLE)
+	_controls = _label(TANK_CONTROLS, 14, SUBTLE)
 	_controls.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	footer_row.add_child(_controls)
-	_reload_label = _label("可开火", 15, BRASS)
-	_reload_label.custom_minimum_size.x = 53.0
+	_reload_label = _label("可开火", 14, BRASS)
+	_reload_label.custom_minimum_size.x = 49.0
 	footer_row.add_child(_reload_label)
 	_reload = _bar(1.0, BRASS)
-	_reload.custom_minimum_size.x = 83.0
+	_reload.custom_minimum_size.x = 72.0
 	_reload.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	footer_row.add_child(_reload)
 
 
 func _build_menu() -> void:
 	_menu = ColorRect.new()
-	_menu.color = Color("1116109e")
+	_menu.color = Color("#0b151daa")
 	_menu.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_root.add_child(_menu)
 	_menu.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_menu_card = _panel(_menu, Control.PRESET_CENTER_LEFT, Rect2(48, -168, 424, 336))
-	var surface := _style(SURFACE, LINE, 12)
+	var surface := _style(INK, LINE)
 	surface.content_margin_left = 28.0
 	surface.content_margin_right = 28.0
 	surface.content_margin_top = 25.0
@@ -567,7 +577,7 @@ func _build_menu() -> void:
 	_menu_card.add_child(stack)
 	var accent := ColorRect.new()
 	accent.color = BRASS
-	accent.custom_minimum_size = Vector2(41, 3)
+	accent.custom_minimum_size = Vector2(56, 2)
 	accent.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	accent.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	stack.add_child(accent)
@@ -604,7 +614,7 @@ func _build_menu() -> void:
 
 func _build_takeover_menu() -> void:
 	_takeover_card = _panel(_menu, Control.PRESET_CENTER, Rect2(-284, -263, 568, 526))
-	_takeover_card.add_theme_stylebox_override("panel", _style(SURFACE, LINE, 12, 24.0))
+	_takeover_card.add_theme_stylebox_override("panel", _style(INK, LINE, 24.0))
 	var stack := VBoxContainer.new()
 	stack.add_theme_constant_override("separation", 10)
 	_takeover_card.add_child(stack)
@@ -685,11 +695,12 @@ func _kind_label(kind: String) -> String:
 
 func _health_display(panel: PanelContainer, title: String, tint: Color, number: Label, bar: ProgressBar) -> Label:
 	var stack := VBoxContainer.new()
-	stack.add_theme_constant_override("separation", 8)
+	stack.add_theme_constant_override("separation", 6)
 	panel.add_child(stack)
 	var row := HBoxContainer.new()
 	stack.add_child(row)
-	var name_label := _label(title, 18, tint)
+	var name_label := _label(title, 16, tint)
+	name_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(name_label)
 	row.add_child(number)
@@ -698,15 +709,20 @@ func _health_display(panel: PanelContainer, title: String, tint: Color, number: 
 
 
 func _panel(parent: Control, preset: int, offsets: Rect2) -> PanelContainer:
-	var panel := PanelContainer.new()
-	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	panel.add_theme_stylebox_override("panel", _style(SURFACE, LINE, 8))
-	parent.add_child(panel)
+	var panel := _surface_panel(parent)
 	panel.set_anchors_preset(preset)
 	panel.offset_left = offsets.position.x
 	panel.offset_top = offsets.position.y
 	panel.offset_right = offsets.end.x
 	panel.offset_bottom = offsets.end.y
+	return panel
+
+
+func _surface_panel(parent: Control) -> PanelContainer:
+	var panel := PanelContainer.new()
+	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	panel.add_theme_stylebox_override("panel", _style(SURFACE, LINE))
+	parent.add_child(panel)
 	return panel
 
 
@@ -739,9 +755,9 @@ func _bar(maximum: float, tint: Color) -> ProgressBar:
 	bar.step = 0.0
 	bar.value = maximum
 	bar.show_percentage = false
-	bar.custom_minimum_size.y = 7.0
-	bar.add_theme_stylebox_override("background", _style(INK, INK, 3, 0.0))
-	bar.add_theme_stylebox_override("fill", _style(tint, tint, 3, 0.0))
+	bar.custom_minimum_size.y = 5.0
+	bar.add_theme_stylebox_override("background", _style(INK, INK, 0.0))
+	bar.add_theme_stylebox_override("fill", _style(tint, tint, 0.0))
 	return bar
 
 
@@ -750,25 +766,24 @@ func _button(emphasized: bool) -> Button:
 	button.custom_minimum_size.y = 43.0
 	button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	button.add_theme_font_size_override("font_size", 17)
-	var base := BRASS if emphasized else INK
+	var base := BRASS if emphasized else SLATE
 	var type_color := INK if emphasized else PAPER
 	button.add_theme_color_override("font_color", type_color)
 	button.add_theme_color_override("font_hover_color", type_color)
 	button.add_theme_color_override("font_pressed_color", type_color)
 	button.add_theme_color_override("font_focus_color", type_color)
-	button.add_theme_stylebox_override("normal", _style(base, LINE, 6, 6.0))
-	button.add_theme_stylebox_override("hover", _style(base.lightened(0.12), LINE, 6, 6.0))
-	button.add_theme_stylebox_override("pressed", _style(base.darkened(0.1), LINE, 6, 6.0))
-	button.add_theme_stylebox_override("focus", _style(Color.TRANSPARENT, PAPER, 6, 0.0))
+	button.add_theme_stylebox_override("normal", _style(base, BRASS if emphasized else LINE, 6.0))
+	button.add_theme_stylebox_override("hover", _style(base.lightened(0.12), BRASS, 6.0))
+	button.add_theme_stylebox_override("pressed", _style(base.darkened(0.1), BRASS, 6.0))
+	button.add_theme_stylebox_override("focus", _style(Color.TRANSPARENT, PAPER, 0.0))
 	return button
 
 
-func _style(fill: Color, rim: Color, radius: int, inset := 12.0) -> StyleBoxFlat:
+func _style(fill: Color, rim: Color, inset := 8.0) -> StyleBoxFlat:
 	var style := StyleBoxFlat.new()
 	style.bg_color = fill
 	style.border_color = rim
 	style.set_border_width_all(1)
-	style.set_corner_radius_all(radius)
 	style.content_margin_left = inset + minf(inset, 4.0)
 	style.content_margin_right = style.content_margin_left
 	style.content_margin_top = inset

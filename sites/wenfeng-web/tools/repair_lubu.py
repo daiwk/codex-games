@@ -2,7 +2,7 @@
 """Remove the two grey triangle fans at Lu Bu's plume tips, preserving his rig.
 
 Paths are relative to this website directory. The unedited input is backed up
-once under source-assets/originals/ before the corrected character GLB is written.
+under shared-assets/source/wenfeng-web/originals/ before the corrected character GLB is written.
 """
 import hashlib
 import json
@@ -13,7 +13,8 @@ import numpy as np
 from gltf_tools import GLB, write_glb
 
 ROOT = Path(__file__).resolve().parents[1]
-ASSETS = ROOT / 'source-assets'
+REPO = ROOT.parents[1]
+ASSETS = REPO / 'shared-assets/source/wenfeng-web'
 
 
 def main():

@@ -11,7 +11,7 @@ from pathlib import Path
 import numpy as np
 from scipy.spatial.transform import Rotation as R
 
-from prepare_polearms import GAME, ROOT, Sampler, grasp_active_windows
+from prepare_polearms import ASSETS, GAME, Sampler, grasp_active_windows
 
 
 def transport(a, b):
@@ -33,7 +33,7 @@ def audit(role, record, path, forearm_reference='upper_arm_local'):
     result = {'role': role, 'forearm_reference': forearm_reference, 'clips': [], 'failures': []}
     grip_frames = {}
     if record['grip'].get('mode') == 'two_hand':
-        source = Sampler(ROOT/'source-assets/animations/ual1/UAL1_Standard.glb')
+        source = Sampler(ASSETS / 'animations/ual1/UAL1_Standard.glb')
         reference = source.pose('A_TPose')[0]
         weapon = reference[source.names['hand_r']][1] * R.from_euler('x',90,degrees=True)
         bind = scene.pose()[0]; mirror = np.diag([-1.,1.,1.])

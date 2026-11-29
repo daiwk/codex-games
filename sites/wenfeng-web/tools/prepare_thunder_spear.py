@@ -16,7 +16,7 @@ from prepare_guanyu_crescent import Rig, normalize, shaft_frame, yaw
 from prepare_polearms import fit_polearm_hands
 
 
-ASSETS = Path(__file__).resolve().parents[1] / "godot/assets/characters"
+ASSETS = Path(__file__).resolve().parents[3] / "shared-assets/runtime/wenfeng-web/assets/characters"
 PREFIX = "DuelThunder"
 SCALE = 1.98
 HZ = 60

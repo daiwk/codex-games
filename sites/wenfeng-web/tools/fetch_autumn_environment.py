@@ -9,8 +9,9 @@ from pathlib import Path
 import urllib.request
 
 ROOT = Path(__file__).resolve().parents[1]
-SOURCE = ROOT / 'source-assets/environment/autumn_court/SOURCE.json'
-DEST = ROOT / 'godot/assets/environment/autumn_court'
+REPO = ROOT.parents[1]
+SOURCE = REPO / 'shared-assets/source/wenfeng-web/environment/autumn_court/SOURCE.json'
+DEST = REPO / 'shared-assets/runtime/wenfeng-web/assets/environment/autumn_court'
 
 
 def main():

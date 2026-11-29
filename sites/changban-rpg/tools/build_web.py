@@ -3,7 +3,7 @@
 
 Only this site's dist is replaced. The shared project's main scene and export
 preset are changed for the export, then restored byte for byte even on failure.
-No model copies or network downloads are required by this build.
+The Godot assets are staged from the repository, with no network downloads.
 """
 import argparse
 from contextlib import contextmanager
@@ -15,15 +15,22 @@ from pathlib import Path
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
+REPO = ROOT.parents[1]
 SHARED = ROOT.parent / "wenfeng-web"
 GAME = SHARED / "godot"
 DIST = ROOT / "dist"
+SOURCES = REPO / "shared-assets/source/changban-rpg"
+WEB_MEDIA = REPO / "shared-assets/web/changban-rpg"
 MAX_STATIC_BYTES = 25 * 1024 * 1024
 CHUNK_BYTES = 16 * 1024 * 1024
 TITLE = "长坂行 · 赵云传"
+
+sys.path.insert(0, str(REPO / "tools"))
+from materialize_assets import materialize_godot
 
 
 def run(args):
@@ -126,7 +133,7 @@ def copy_credits(stage, godot):
     licenses = stage / "licenses"
     licenses.mkdir(exist_ok=True)
     shutil.copy2(GAME / "THIRD_PARTY_LICENSES.md", licenses / "Game-THIRD-PARTY.txt")
-    rpg_provenance = ROOT / "source-assets/THIRD_PARTY_LICENSES.md"
+    rpg_provenance = SOURCES / "THIRD_PARTY_LICENSES.md"
     if rpg_provenance.is_file():
         shutil.copy2(rpg_provenance, licenses / "RPG-THIRD-PARTY.txt")
     for family in ["Sans", "Serif"]:
@@ -198,6 +205,7 @@ def main():
     if not re.search(r"(?m)^4\.7\.2(?:\.|$)", version):
         raise SystemExit("This project requires Godot 4.7.2; found: " + version)
     template = SHARED / ".cache/web_nothreads_release.zip"
+    materialize_godot("wenfeng-web", GAME)
     required = [GAME / "project.godot", GAME / "export_presets.cfg", GAME / "rpg.tscn", GAME / "assets/characters/bandit.glb", ROOT / "web/shell.html", template]
     for path in required:
         if not path.is_file():
@@ -220,8 +228,10 @@ def main():
         restored = {name: sha256(GAME / name) for name in saved_hashes}
         if restored != saved_hashes:
             raise RuntimeError("The shared project configuration was not restored exactly")
-        for name in ["web.css", "web-app.js", "landscape.svg", "icon.svg"]:
+        for name in ["web.css", "web-app.js"]:
             shutil.copy2(ROOT / "web" / name, stage / name)
+        for name in ["landscape.svg", "icon.svg"]:
+            shutil.copy2(WEB_MEDIA / name, stage / name)
         html = (stage / "index.html").read_text()
         for name in ["web.css", "web-app.js", "index.js"]:
             version = sha256(stage / name)[:16]

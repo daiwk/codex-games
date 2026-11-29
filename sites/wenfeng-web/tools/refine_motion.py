@@ -15,6 +15,7 @@ from scipy.spatial.transform import Rotation as R, Slerp
 from gltf_tools import GLB, compact_buffers, write_glb
 
 ROOT = Path(__file__).resolve().parents[1]
+REPO = ROOT.parents[1]
 LOOPS = {'Idle','Walk','WalkBack','StrafeLeft','StrafeRight','Run','TurnLeft','TurnRight'}
 
 
@@ -34,7 +35,7 @@ def align_grip_axes(original,curves,count,record):
             parent_position,parent_rotation=world[original.parents[node]]
             world[node]=(parent_position+parent_rotation.apply(position),parent_rotation*rotation)
         else:world[node]=(position,rotation)
-    fingers=GLB(ROOT/'source-assets/animations/ual1/UAL1_Standard.glb')
+    fingers=GLB(REPO / 'shared-assets/source/wenfeng-web/animations/ual1/UAL1_Standard.glb')
     finger_rest=fingers.pose('A_TPose')[0]
     weapon=finger_rest[fingers.names['hand_r']][1]*R.from_euler('x',90,degrees=True)
     bind=original.pose()[0];mirror=np.diag([-1.,1.,1.]);hands={};hand_rotations={};grip_axis={};palms={}
@@ -134,7 +135,7 @@ def main():
     parser.add_argument('--output-dir',type=Path,required=True)
     parser.add_argument('--input-dir',type=Path)
     args=parser.parse_args()
-    base=args.input_dir or ROOT/'godot/assets/characters'
+    base=args.input_dir or REPO / 'shared-assets/runtime/wenfeng-web/assets/characters'
     manifest=json.loads((base/'animation_manifest.json').read_text())
     args.output_dir.mkdir(parents=True,exist_ok=True)
     for role in args.characters:

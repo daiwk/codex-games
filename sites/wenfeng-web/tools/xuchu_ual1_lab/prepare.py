@@ -24,11 +24,11 @@ def sha(path):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--source", type=Path,
-                        default=WEB / "source-assets/animations/ual1/UAL1_Standard.glb")
+                        default=REPO / "shared-assets/source/wenfeng-web/animations/ual1/UAL1_Standard.glb")
     parser.add_argument("--baseline", type=Path,
-                        default=WEB / "godot/assets/characters/xuchu.glb")
+                        default=REPO / "shared-assets/runtime/wenfeng-web/assets/characters/xuchu.glb")
     parser.add_argument("--manifest", type=Path,
-                        default=WEB / "godot/assets/characters/animation_manifest.json")
+                        default=REPO / "shared-assets/runtime/wenfeng-web/assets/characters/animation_manifest.json")
     parser.add_argument("--output-dir", type=Path, required=True)
     args = parser.parse_args()
     source, baseline, manifest = [p.resolve() for p in
@@ -47,7 +47,7 @@ def main():
     for name, expected in locks["helpers"].items():
         if sha(WEB / "tools" / name) != expected:
             parser.error(f"Frozen helper differs: {name}")
-    provenance = WEB / "source-assets/animations/ual1"
+    provenance = REPO / "shared-assets/source/wenfeng-web/animations/ual1"
     for name, expected in locks["license_snapshots"].items():
         if sha(provenance / name) != expected:
             parser.error(f"License/source snapshot differs: {name}")

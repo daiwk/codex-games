@@ -24,10 +24,11 @@ from scipy.spatial.transform import Rotation as R, Slerp
 from gltf_tools import GLB, compact_buffers, write_glb
 
 ROOT = Path(__file__).resolve().parents[1]
-RAW = ROOT / 'source-assets/mounts'
-REFERENCE = ROOT / 'source-assets/animations/horse/Horse.glb'
-CALIBRATION = ROOT / 'source-assets/animations/horse/mount_calibration.json'
-OUT = ROOT / 'godot/assets/mounts'
+REPO = ROOT.parents[1]
+RAW = REPO / 'shared-assets/source/wenfeng-web/mounts'
+REFERENCE = REPO / 'shared-assets/source/wenfeng-web/animations/horse/Horse.glb'
+CALIBRATION = REPO / 'shared-assets/source/wenfeng-web/animations/horse/mount_calibration.json'
+OUT = REPO / 'shared-assets/runtime/wenfeng-web/assets/mounts'
 SCALE = .46
 IDENTITY = np.array([0., 0., 0., 1.])
 COLORS = {'brown': ('马_棕色.glb', 2.67), 'white': ('马_白色.glb', 2.33)}

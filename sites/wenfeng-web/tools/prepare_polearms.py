@@ -20,8 +20,9 @@ from gltf_tools import GLB, compact_buffers, write_glb
 from signature_motion import SIGNATURES, DUEL_NORMALS, sample_signature
 
 ROOT = Path(__file__).resolve().parents[1]
-ASSETS = ROOT / "source-assets"
-GAME = ROOT / "godot"
+REPO = ROOT.parents[1]
+ASSETS = REPO / "shared-assets/source/wenfeng-web"
+GAME = REPO / "shared-assets/runtime/wenfeng-web"
 KAY = ASSETS / "animations/kaykit"
 CHARACTERS = {
     'zhaoyun': ('characters/zhaoyun.glb', 3.05),

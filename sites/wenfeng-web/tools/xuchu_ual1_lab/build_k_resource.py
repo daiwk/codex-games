@@ -31,7 +31,7 @@ def main():
     parser.add_argument('--output-dir',type=Path,required=True)
     args=parser.parse_args()
     if args.variant in ['dao_trial','fk_trial']and args.baseline is None:parser.error('Arm trials require explicit --baseline pointing to the identical frozen source rig')
-    src=args.source_glb.resolve();baseline=(args.baseline or WEB/'godot/assets/characters/xuchu.glb').resolve();dest=args.output_dir.resolve()
+    src=args.source_glb.resolve();baseline=(args.baseline or REPO/'shared-assets/runtime/wenfeng-web/assets/characters/xuchu.glb').resolve();dest=args.output_dir.resolve()
     if dest.is_relative_to(REPO)or any(p.is_relative_to(dest)for p in [src,baseline]):parser.error('Output must be outside repository and cannot contain an input')
     if dest.exists():parser.error('Output exists; choose a new directory')
     expected,alias,out_sha=VARIANTS[args.variant]

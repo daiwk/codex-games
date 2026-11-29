@@ -12,6 +12,7 @@ import sys
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
+REPO = ROOT.parents[1]
 TOOLS = ROOT / "tools/xuchu_blade_family"
 CLIPS = ["Sword_Regular_Combo", "Sword_Regular_A", "Sword_Regular_A_Rec",
          "Sword_Regular_B", "Sword_Regular_B_Rec", "Sword_Regular_C",
@@ -27,8 +28,8 @@ def run(script, *args):
 
 
 def main():
-    target = ROOT / "godot/assets/characters/xuchu.glb"
-    source = ROOT / "source-assets/animations/ual2/UAL2_Standard.glb"
+    target = REPO / "shared-assets/runtime/wenfeng-web/assets/characters/xuchu.glb"
+    source = REPO / "shared-assets/source/wenfeng-web/animations/ual2/UAL2_Standard.glb"
     assert digest(target) == "50ebed213d9f4d90e12935474d6b992ae75e9815774037a2b366134b78ff8a55"
     assert digest(source) == "8cee20ab1bc55130092447e810e26df22dd2803eccc54f52137a7d54d7ab88a8"
     with tempfile.TemporaryDirectory(prefix="wenfeng-xu-blade-") as folder:
@@ -48,7 +49,7 @@ def main():
         run("verify_gameclips.py", "--input", contact, "--output", game,
             "--meta", metadata, "--report", folder / "verification.json")
         assert digest(game) == "1209c08c0cd909b0674767f6e56d84e38cd08d8bc581ac1d5a1316efd75b3385"
-        destination = ROOT / "godot/assets/motion/xuchu_blade_family.glb"
+        destination = REPO / "shared-assets/runtime/wenfeng-web/assets/motion/xuchu_blade_family.glb"
         shutil.copyfile(game, destination)
         shutil.copyfile(metadata, destination.with_suffix(".json"))
         print(json.dumps({"asset": str(destination), "sha256": digest(destination)}, indent=2))

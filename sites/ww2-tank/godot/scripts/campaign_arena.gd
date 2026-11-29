@@ -11,9 +11,12 @@ const SHORE_Z := Terrain.CAMPAIGN_SHORE_Z
 const COAST_ORIGIN_Z := Terrain.CAMPAIGN_COAST_ORIGIN_Z
 const SUPPLY_POINTS := [Vector2(0, -43), Vector2(0, -121), Vector2(0, -171)]
 const DEFENSE_POINT := Vector2(0, -214)
+const FIELD_GRADES := [Color("#b2ae9c"), Color("#959f99"), Color("#b6b09c")]
 
 var cover_rects: Array[Rect2] = []
 var _regions: Array[Region] = []
+var _pine_mesh: ArrayMesh
+var _rock_mesh: ArrayMesh
 
 
 func _ready() -> void:
@@ -26,6 +29,7 @@ func _ready() -> void:
 	_add_region(2, COAST_ORIGIN_Z)
 	_update_cover_rects()
 	_add_boundary()
+	_add_utility_line()
 	for index in SUPPLY_POINTS.size():
 		var supply: Vector2 = SUPPLY_POINTS[index]
 		_add_supply_depot(supply + Vector2(6.3 if index == 1 else -6.3, 0.0))
@@ -92,6 +96,52 @@ func _add_region(zone: int, origin_z: float, variant := 0) -> void:
 	region.building_destroyed.connect(_on_building_destroyed)
 	_regions.append(region)
 	add_child(region)
+	var field := region.get_node_or_null("FieldGrass") as MultiMeshInstance3D
+	if field != null:
+		var grass := field.material_override as StandardMaterial3D
+		grass.albedo_color = FIELD_GRADES[zone]
+	if zone == 1:
+		_detail_hill_silhouettes(region)
+
+
+func _detail_hill_silhouettes(region: Region) -> void:
+	if _pine_mesh == null:
+		var foliage := CylinderMesh.new()
+		foliage.top_radius = 0.012
+		foliage.bottom_radius = 0.50
+		foliage.height = 1.0
+		foliage.radial_segments = 16
+		foliage.rings = 3
+		_pine_mesh = _weathered_mesh(foliage, 0.50, 0.15, 31)
+		var stone := SphereMesh.new()
+		stone.radial_segments = 11
+		stone.rings = 6
+		_rock_mesh = _weathered_mesh(stone, 0.39, 0.08, 53)
+	var pines := region.get_node("MountainPines") as MultiMeshInstance3D
+	pines.multimesh.mesh = _pine_mesh
+	var rocks := region.get_node("ExposedRock") as MultiMeshInstance3D
+	rocks.multimesh.mesh = _rock_mesh
+
+
+func _weathered_mesh(source: PrimitiveMesh, spread: float, lift: float, seed_value: int) -> ArrayMesh:
+	var arrays := source.get_mesh_arrays()
+	var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var colors := PackedColorArray()
+	var noise := FastNoiseLite.new()
+	noise.seed = seed_value
+	noise.frequency = 6.2
+	for index in vertices.size():
+		var point := vertices[index]
+		var roughness := noise.get_noise_3dv(point)
+		var profile := 1.0 + spread * roughness
+		vertices[index] = Vector3(point.x * profile, point.y + lift * roughness, point.z * profile)
+		var shade := 0.83 + 0.20 * roughness + 0.10 * point.y
+		colors.append(Color(shade, shade, shade))
+	arrays[Mesh.ARRAY_VERTEX] = vertices
+	arrays[Mesh.ARRAY_COLOR] = colors
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	return mesh
 
 
 func _update_cover_rects() -> void:
@@ -135,11 +185,11 @@ func _add_supply_depot(center: Vector2) -> void:
 	depot.name = "FieldSupplyDepot"
 	depot.position = position_on_ground(center)
 	add_child(depot)
-	var timber := _depot_material(Color("#5f4b38"))
-	var olive := _depot_material(Color("#657447"))
-	var trim := _depot_material(Color("#a6936a"))
-	var canvas := _depot_material(Color("#a39e75"))
-	var cream := _depot_material(Color("#f2e8bd"))
+	var timber := _depot_material(Color("#52483b"))
+	var olive := _depot_material(Color("#555e47"))
+	var trim := _depot_material(Color("#827963"))
+	var canvas := _depot_material(Color("#8e8b6d"))
+	var cream := _depot_material(Color("#e1ddcc"))
 	for x in [-1.62, 1.62]:
 		for z in [-0.89, 0.89]:
 			var below := ground_height(center + Vector2(x, z)) - depot.position.y
@@ -147,18 +197,56 @@ func _add_supply_depot(center: Vector2) -> void:
 			_depot_box(depot, Vector3(x, below + pole_height * 0.5, z), Vector3(0.12, pole_height, 0.12), timber)
 	var roof := _depot_box(depot, Vector3(0.0, 2.37, 0.0), Vector3(3.72, 0.12, 2.26), canvas)
 	roof.rotation.x = 0.10
+	for seam in [-1.14, 0.0, 1.14]:
+		_depot_box(roof, Vector3(seam, 0.064, 0.0), Vector3(0.035, 0.016, 2.22), trim)
+	for hem in [-1.07, 1.07]:
+		_depot_box(roof, Vector3(0.0, -0.11, hem), Vector3(3.65, 0.19, 0.037), canvas)
 	for stack in 3:
 		var x := -1.0 + float(stack)
 		var base := ground_height(center + Vector2(x, 0.0)) - depot.position.y
 		_depot_box(depot, Vector3(x, base + 0.33, 0.0), Vector3(0.84, 0.66, 0.91), olive)
 		for rail in [-0.27, 0.27]:
 			_depot_box(depot, Vector3(x + rail, base + 0.408, 0.0), Vector3(0.13, 0.72, 0.95), trim)
+		_depot_box(depot, Vector3(x, base + 0.42, 0.47), Vector3(0.21, 0.071, 0.032), timber)
 	_depot_box(depot, Vector3(0.0, 0.88, 0.20), Vector3(0.66, 0.52, 0.76), timber)
 	_depot_box(depot, Vector3(0.0, 2.93, 0.95), Vector3(0.86, 0.86, 0.10), olive)
 	for direction: float in [-1.0, 1.0]:
 		var anchor := Vector3(0.0, 2.93, 0.95 + direction * 0.06)
 		_depot_box(depot, anchor, Vector3(0.52, 0.15, 0.045), cream)
 		_depot_box(depot, anchor, Vector3(0.15, 0.52, 0.045), cream)
+
+
+func _add_utility_line() -> void:
+	var row := Node3D.new()
+	row.name = "DistantUtilityLine"
+	add_child(row)
+	var wood := _depot_material(Color("#5d5548"))
+	var insulator := _depot_material(Color("#b4b0a1"))
+	var wire_material := _depot_material(Color("#3d4141"))
+	var wire := SurfaceTool.new()
+	wire.begin(Mesh.PRIMITIVE_LINES)
+	var previous := Vector3.ZERO
+	for index in 5:
+		var at := position_on_ground(Vector2(-X_LIMIT - 3.5 - 0.22 * index, 26.0 - 21.0 * index))
+		_depot_box(row, at + Vector3.UP * 2.67, Vector3(0.20, 5.5, 0.22), wood)
+		_depot_box(row, at + Vector3.UP * 5.17, Vector3(1.39, 0.12, 0.12), wood)
+		var connector := at + Vector3.UP * 5.26
+		for side in [-0.56, 0.56]:
+			var offset: Vector3 = Vector3.RIGHT * side
+			_depot_box(row, connector + offset, Vector3(0.10, 0.13, 0.10), insulator)
+			if index == 0:
+				continue
+			for span in 8:
+				for step in [span, span + 1]:
+					var t := float(step) / 8.0
+					var sag := Vector3.DOWN * sin(t * PI) * 0.82
+					wire.add_vertex(previous.lerp(connector, t) + offset + sag)
+		previous = connector
+	var cables := MeshInstance3D.new()
+	cables.mesh = wire.commit()
+	cables.material_override = wire_material
+	cables.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	row.add_child(cables)
 
 
 func _depot_box(parent: Node3D, at: Vector3, size: Vector3, material: Material) -> MeshInstance3D:

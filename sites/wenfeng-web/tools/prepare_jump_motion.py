@@ -12,9 +12,10 @@ import numpy as np
 from gltf_tools import GLB
 
 ROOT = Path(__file__).resolve().parents[1]
-OUT = ROOT / "godot/assets/motion/jump_motion.json"
-HUMAN = ROOT / "source-assets/animations/kaykit/Rig_Medium_MovementBasic.glb"
-HORSE = ROOT / "source-assets/animations/horse/Horse.glb"
+REPO = ROOT.parents[1]
+OUT = REPO / "shared-assets/runtime/wenfeng-web/assets/motion/jump_motion.json"
+HUMAN = REPO / "shared-assets/source/wenfeng-web/animations/kaykit/Rig_Medium_MovementBasic.glb"
+HORSE = REPO / "shared-assets/source/wenfeng-web/animations/horse/Horse.glb"
 
 
 def rotations(source, name, reference, names):
@@ -40,14 +41,14 @@ def main():
         for part, source_part in [("UpLeg", "upperleg"), ("Leg", "lowerleg"),
                                   ("Foot", "foot"), ("ToeBase", "toes")]:
             names[side + part] = human.names[source_part + "." + suffix]
-    target_names = {n.get("name") for n in GLB(ROOT / "godot/assets/mounts/horse_white.glb").nodes}
+    target_names = {n.get("name") for n in GLB(REPO / "shared-assets/runtime/wenfeng-web/assets/mounts/horse_white.glb").nodes}
     horse_names = {name: node for name, node in horse.names.items()
                    if name in target_names
                    and name not in ["HorseRig", "MountSaddle"]}
     data = {
         "license": "CC0-1.0",
         "scope": "Read-only derivative rotations; no mesh, bind, collision or original GLB edits.",
-        "sources": [{"path": str(p.relative_to(ROOT)),
+        "sources": [{"path": str(p.relative_to(REPO)),
                      "sha256": hashlib.sha256(p.read_bytes()).hexdigest()} for p in [HUMAN, HORSE]],
         "human": {name: rotations(human, name, hrest, names)
                   for name in ["Jump_Start", "Jump_Idle", "Jump_Land"]},
@@ -55,7 +56,7 @@ def main():
     }
     OUT.parent.mkdir(parents=True, exist_ok=True)
     OUT.write_text(json.dumps(data, separators=(",", ":")) + "\n")
-    print(OUT.relative_to(ROOT), OUT.stat().st_size, "bytes")
+    print(OUT.relative_to(REPO), OUT.stat().st_size, "bytes")
 
 
 if __name__ == "__main__":

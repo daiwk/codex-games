@@ -9,9 +9,17 @@ import os
 from pathlib import Path
 import shutil
 import subprocess
+import sys
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
+REPOSITORY = next(
+    directory for directory in Path(__file__).resolve().parents
+    if (directory / "tools" / "materialize_assets.py").is_file()
+)
+sys.path.insert(0, str(REPOSITORY / "tools"))
+from materialize_assets import SHARED, materialize_godot
+
 TEMPLATE_NAME = "web_nothreads_release.zip"
 CHUNK_BYTES = 16 * 1024 * 1024
 ENGINE_LICENSE_SCRIPT = """extends SceneTree
@@ -69,7 +77,8 @@ def run_godot(godot, workdir, *arguments):
 
 def export_project(godot, template, workdir):
     game_dir = workdir / "godot"
-    shutil.copytree(ROOT / "godot", game_dir, ignore=shutil.ignore_patterns(".godot", ".DS_Store", "qa"))
+    shutil.copytree(ROOT / "godot", game_dir, ignore=shutil.ignore_patterns(".godot", ".DS_Store", "qa", "assets"))
+    materialize_godot("ww2-tank", game_dir)
     if template is not None:
         preset = game_dir / "export_presets.cfg"
         content = preset.read_text(encoding="utf-8")
@@ -102,7 +111,7 @@ def patch_engine_download_errors(engine):
 def version_shell_assets(package):
     shell = package / "index.html"
     html = shell.read_text(encoding="utf-8")
-    for name in ("game.js", "web-app.js", "web.css"):
+    for name in ("game.js", "web-app.js", "web.css", "campaign-cover.webp"):
         digest = hashlib.sha256((package / name).read_bytes()).hexdigest()[:16]
         html = html.replace(f'"{name}"', f'"{name}?v={digest}"')
     shell.write_text(html, encoding="utf-8")
@@ -141,7 +150,7 @@ def write_licenses(godot, workdir, package):
     script = workdir / "engine_license.gd"
     script.write_text(ENGINE_LICENSE_SCRIPT, encoding="utf-8")
     run_godot(godot, workdir, "--script", script, "--", licenses)
-    for path in sorted((ROOT / "godot" / "assets").rglob("*LICENSE*.txt")):
+    for path in sorted((workdir / "godot" / "assets").rglob("*LICENSE*.txt")):
         shutil.copy2(path, licenses / path.name)
     font_credit = ""
     if (licenses / "NotoSans-LICENSE.txt").is_file():
@@ -165,6 +174,7 @@ def build(godot, template, version, output):
         export_dir = export_project(godot, template, workdir)
         package = workdir / "dist"
         shutil.copytree(web, package, ignore=shutil.ignore_patterns(".DS_Store"))
+        shutil.copytree(SHARED / "web" / "ww2-tank", package, dirs_exist_ok=True)
         for script in export_dir.glob("game*.js"):
             shutil.copy2(script, package / script.name)
         patch_engine_download_errors(package / "game.js")

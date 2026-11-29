@@ -1,0 +1,11 @@
+# These motion imports preserve the authored track rates and constants.
+!assets/characters/guanyu.glb.import
+!assets/characters/xuchu.glb.import
+!assets/motion/xuchu_ual1_k.glb.import
+!assets/motion/xuchu_blade_family.glb.import
+
+# Godot extracts these embedded images again when importing the motion library.
+assets/motion/xuchu_ual1_k_*.jpg
+assets/motion/xuchu_ual1_k_*.png
+assets/motion/xuchu_blade_family_*.jpg
+assets/motion/xuchu_blade_family_*.png

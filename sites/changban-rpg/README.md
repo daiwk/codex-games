@@ -2,9 +2,9 @@
 
 独立的骑马探索RPG网站，以赵云为主角，在三国郊野中清剿游骑、升级、收集装备并依次挑战五位武将。故事为架空外传。
 
-本目录保存专属网页入口、封面、构建工具和导出的静态网站。Godot游戏代码与模型原件复用同仓库的 `../wenfeng-web/`：RPG入口为 `../wenfeng-web/godot/rpg.tscn`，准备素材仍在 `../wenfeng-web/source-assets/`。不再复制一套人物、兵器、马匹GLB。
+本目录保存专属网页入口、构建工具和导出的静态网站。网页封面与图标保存在 `../../shared-assets/web/changban-rpg/`。RPG 复用《问锋》的 Godot 游戏代码，入口是 `../wenfeng-web/godot/rpg.tscn`。两款游戏共享 `../../shared-assets/source/wenfeng-web/` 中的人物、兵器和马匹原件以及 `../../shared-assets/runtime/wenfeng-web/` 中的运行素材。
 
-RPG独有的山贼原件另存于本目录 `source-assets/characters/山贼.glb`，哈希见 `source-assets/glb-manifest.json`。`tools/prepare_bandit.py` 复用共享动作参考，重建损坏的原始绑定并生成共享运行项目中的 `assets/characters/bandit.glb`；原始几何、UV及材质不替换为其他武将。这份用户素材不声明为CC0，动作许可随站点一起发布。
+RPG 独有的山贼原件和哈希清单位于 `../../shared-assets/source/changban-rpg/`，分别为 `characters/山贼.glb` 和 `glb-manifest.json`。`tools/prepare_bandit.py` 复用共享动作参考，重建损坏的原始绑定并生成 `../../shared-assets/runtime/wenfeng-web/assets/characters/bandit.glb`；原始几何、UV及材质不替换为其他武将。这份用户素材不声明为CC0，动作许可随站点一起发布。
 
 构建需要本地已有Godot 4.7.2及 `../wenfeng-web/.cache/web_nothreads_release.zip`，工具不会下载依赖：
 
@@ -12,7 +12,7 @@ RPG独有的山贼原件另存于本目录 `source-assets/characters/山贼.glb`
 python3 sites/changban-rpg/tools/build_web.py --godot /path/to/Godot
 ```
 
-构建时临时切换共享工程的主场景、名称和HTML导出入口，并在 `finally` 中按原字节恢复 `project.godot` 与 `export_presets.cfg`。共享工程的两种网站导出应顺序运行。只更新本目录的 `dist/`，不更新问锋的网站输出。
+构建时从共享目录准备本地 Godot 资源，再临时切换共享工程的主场景、名称和HTML导出入口，并在 `finally` 中按原字节恢复 `project.godot` 与 `export_presets.cfg`。共享工程的两种网站导出应顺序运行。只更新本目录的 `dist/`，不更新问锋的网站输出。
 
 导出的 `dist/` 自包含，可独立部署到静态托管。引擎与资源包按gzip压缩，较大的压缩包切成16MiB分片，每个发布文件小于25MiB。游戏代码在PCK内，浏览器运行不请求仓库里的共享目录。许可与制作信息随包放在 `dist/licenses/` 和 `dist/credits.txt`。
 
@@ -37,7 +37,7 @@ RPG玩家普攻以原动作的72%时长完整播放，接触窗口同步调整�
 
 RPG技能表现由专属入口 `rpg_skill_fx.gd` 复用共享 `skill_fx.gd` 与 `textured_skill_fx.gd`：枪矛保留螺旋枪芒与锋线，长刀和画戟使用弧形刀气，颜色按武将呈现。蓄势、释放、每次真实出招及收招分别触发表现，定向终结技不再用周身圆圈代替刀枪方向；震喝等径向技能保留相应周身效果。真实接触才触发命中火星、短暂顿帧及镜头微震，特效不改变伤害范围。
 
-2026-10-24起，烟尘、火星、柔光聚能与刀枪光痕使用 [Kenney Particle Pack 1.1](https://kenney.nl/assets/particle-pack) 中五张CC0透明纹理，并与缓存程序网格合批呈现。五张运行图均为256×256，合计113,569字节；原图、许可、来源和SHA256保存在共享目录 `../wenfeng-web/source-assets/vfx/kenney/`，许可随两款站点发布。统一最多24组短时效果、每批最多32粒子；暂停冻结，打断或切场景可清理，不依赖bloom。镜头继续避开旗面、营门屋顶和建筑，收近后仍可策马穿行。
+2026-10-24起，烟尘、火星、柔光聚能与刀枪光痕使用 [Kenney Particle Pack 1.1](https://kenney.nl/assets/particle-pack) 中五张CC0透明纹理，并与缓存程序网格合批呈现。五张运行图均为256×256，合计113,569字节；原图、许可、来源和SHA256保存在共享目录 `../../shared-assets/source/wenfeng-web/vfx/kenney/`，许可随两款站点发布。统一最多24组短时效果、每批最多32粒子；暂停冻结，打断或切场景可清理，不依赖bloom。镜头继续避开旗面、营门屋顶和建筑，收近后仍可策马穿行。
 
 网页版3D渲染使用72%内部比例，HUD与文字保留显示分辨率，减少Retina全像素3D的负担；原角色模型与贴图不变。
 
@@ -46,7 +46,7 @@ RPG技能表现由专属入口 `rpg_skill_fx.gd` 复用共享 `skill_fx.gd` 与 
 这些改动维护在共享Godot源码中，RPG通过 `RPGActor` 继承，网站仍保留独立入口、构建、Site身份及存档。本轮检查进展汇总于 `../wenfeng-web/qa/progress.md`；最终原生/浏览器复测、导出及Sites部署结果由发布流程补记。
 
 
-第二轮表现对照进一步同步到RPG：普通轻重击只调整上半身的蓄势、加速与收招节奏，髋腿保持原脚步；破风声等待真正出手。刀气变为有暗边、彩色刃面与蚀散尾部的扫描曲面，枪刺有窄芯和前向压力雾，真实接触才生成局部火花、灰尘与碎屑。两款共用有上限的墙钟停顿和弹簧镜头回弹；RPG锁定镜头平滑转向，并继续对最终位置做遮挡检查。参考来源和实际查看范围见共享 [表现参考记录](../wenfeng-web/source-assets/vfx/kenney/PRESENTATION_REFERENCES.md)。新增素材全部免费，未把参考作品的资源加入游戏。
+第二轮表现对照进一步同步到RPG：普通轻重击只调整上半身的蓄势、加速与收招节奏，髋腿保持原脚步；破风声等待真正出手。刀气变为有暗边、彩色刃面与蚀散尾部的扫描曲面，枪刺有窄芯和前向压力雾，真实接触才生成局部火花、灰尘与碎屑。两款共用有上限的墙钟停顿和弹簧镜头回弹；RPG锁定镜头平滑转向，并继续对最终位置做遮挡检查。参考来源和实际查看范围见共享 [表现参考记录](../../shared-assets/source/wenfeng-web/vfx/kenney/PRESENTATION_REFERENCES.md)。新增素材全部免费，未把参考作品的资源加入游戏。
 
 共享动作现包含六将独立Q/E/U，马超长蓄单刺、张飞架矛反击/震喝、关羽拖刀、吕布挑旋落、许褚肩进/架刀/重劈、赵云换势追刺。RPG守将会按真实进攻机会使用蓄力或防御反击；赵云换青龙刀与画戟时选择相应真实刀戟片段。双腕持握同步使用离线自然握姿与运行时前臂滚转分配，不再只用掌心到武器的距离验收。完整招式表、免费UAL2来源与持握说明见共享 [README](../wenfeng-web/README.md#六将独立招式与持握修正)。
 

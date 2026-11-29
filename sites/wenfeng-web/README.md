@@ -1,6 +1,6 @@
 # 问锋 · Web 开发说明
 
-这是可独立重建的 Godot 4.7.2 网页版源码。六位角色赵云、马超、关羽、张飞、吕布、许褚，两把枪、三把长兵器及许褚可选的三种刀剑、三档 AI、自由选对手、三局两胜和角色专属技能都包含在 `godot/`。人物运行贴图最高 1024px，坐骑与马鞍按各自准备配置保留细节；人物几何、骨骼与烘焙动画仍保留。3D 使用完整渲染分辨率与 2× MSAA，画布最高 2× 屏幕像素密度、3840×2400 像素，UI 使用 1280×800 逻辑坐标。
+这是可独立重建的 Godot 4.7.2 网页版源码。六位角色赵云、马超、关羽、张飞、吕布、许褚，两把枪、三把长兵器及许褚可选的三种刀剑、三档 AI、自由选对手、三局两胜和角色专属技能的游戏逻辑包含在 `godot/`。人物运行贴图最高 1024px，坐骑与马鞍按各自准备配置保留细节；人物几何、骨骼与烘焙动画仍保留。3D 使用完整渲染分辨率与 2× MSAA，画布最高 2× 屏幕像素密度、3840×2400 像素，UI 使用 1280×800 逻辑坐标。
 
 ## 直接游玩
 
@@ -24,7 +24,7 @@ python3 tools/build_web.py --godot /absolute/path/to/Godot
 python3 tools/fetch_web_resources.py
 ```
 
-游戏逻辑在 `godot/scripts/`；场景在 `godot/main.tscn`；运行资源在 `godot/assets/` 和两把兵刃 GLB。网页外壳在 `web/shell.html`，加载器和样式在 `web/web-app.js`、`web/web.css`，浏览器交互桥接在 `web/web_bridge.gd`（修改后同步到 `godot/scripts/web_bridge.gd`）。重建会更新 `dist/`，随后运行根目录的启动脚本查看效果。
+游戏逻辑在 `godot/scripts/`；场景在 `godot/main.tscn`；运行素材源位于 `../../shared-assets/runtime/wenfeng-web/`，保留 `assets/` 和两把兵刃 GLB 的原有相对位置。构建会自动从该目录准备本地 Godot 资源。直接打开 Godot 编辑器或运行 Godot 回归前，在仓库根目录运行 `python3 tools/materialize_assets.py wenfeng-web`。网页图片位于 `../../shared-assets/web/wenfeng-web/`。网页外壳在 `web/shell.html`，加载器和样式在 `web/web-app.js`、`web/web.css`，浏览器交互桥接在 `web/web_bridge.gd`（修改后同步到 `godot/scripts/web_bridge.gd`）。重建会更新 `dist/`，随后运行根目录的启动脚本查看效果。
 
 当前六将技能使用 `godot/tools/role_identity_test.gd` 检查实际出招、逐击伤害、资源门槛及骨骼轨迹差异；`wrist_pose_test.gd` 检查最终持握与蒙皮，同时保留保守的转速诊断，`duel_lock_test.gd` 检查锁定输入与镜头。运行方式为 `Godot --headless --path godot --script res://tools/role_identity_test.gd -- --rpg-test`，替换脚本名即可运行其余检查。早期 `polearm_test.gd` 与内置 `--skills-test` 保留旧版技能断言，不能作为当前六将技能的验收结果。
 
@@ -48,7 +48,7 @@ Sites v22（2026-10-30）的启动包约13MB。完整约147MB发布包在文件�
 
 ## 重新烘焙双手动作（可选）
 
-本目录的 `source-assets/` 保留六位武将及武器的原始 GLB、KayKit 免费动作、UAL1 手指姿势、马匹参考动作与原始许可；无需依赖目录外的旧游戏工程。素材分类、校验清单和重建命令见 [原始素材说明](source-assets/README.md)。安装 `numpy scipy Pillow` 后，在本目录运行 `python3 tools/prepare_polearms.py`，再执行 Web 构建。吕布原模型的两个灰色翎尾片面通过 `tools/repair_lubu.py` 删除，原版保存在 `source-assets/originals/`；修复脚本可重复运行。烘焙工具只读取模型，通过 T-pose 重定向、保留骨长的双臂 IK、闭合手指和地面校正生成 `godot/assets/` 下的网页副本；普通本地游玩和 Web 重建均不需要这些库。
+仓库的 `../../shared-assets/source/wenfeng-web/` 保留六位武将及武器的原始 GLB、KayKit 免费动作、UAL1 手指姿势、马匹参考动作与原始许可；无需依赖目录外的旧游戏工程。素材分类、校验清单和重建命令见 [原始素材说明](../../shared-assets/source/wenfeng-web/README.md)。安装 `numpy scipy Pillow` 后，在本目录运行 `python3 tools/prepare_polearms.py`，再执行 Web 构建。吕布原模型的两个灰色翎尾片面通过 `tools/repair_lubu.py` 删除，原版保存在 `../../shared-assets/source/wenfeng-web/originals/`；修复脚本可重复运行。烘焙工具只读取模型，通过 T-pose 重定向、保留骨长的双臂 IK、闭合手指和地面校正生成 `../../shared-assets/runtime/wenfeng-web/assets/` 下的网页副本；普通本地游玩和 Web 重建均不需要这些库。
 
 蛇矛网页副本已局部收窄刃头：刃长和厚度为原来的70%、宽度48%，连接处平滑过渡；蛇形弯折、杆身、红缨、总长及刀尖纵向位置保留。三把长兵器和单手刀的网页副本已按实际柄心归中，原始归档GLB均保留。单独重新生成武器可运行 `python3 tools/prepare_polearms.py --weapons-only`，无需重新烘焙角色动作。
 
@@ -64,7 +64,7 @@ Sites v22（2026-10-30）的启动包约13MB。完整约147MB发布包在文件�
 
 选将菜单可切换步战/马战（B）；默认步战。马战复用六将，使用约56米宽的专用马场。**W** 加速、**S** 减速至倒退，松键保持巡航，**A/D** 转马，**X** 急刹、**Space** 催马。**Z/C** 指定左/右侧直击，**J/K** 自动选择近侧；Q/E保留各将技能，U为下文的六种阵列。锁定只控制标记与镜头，马身保持实际朝向，不自动横移绕敌。速度、转弯半径与出手侧决定接战路线；双方均骑乘，以武将生命判胜，当前无上下马/落马系统。
 
-`horse_visual.gd` 使用 `assets/mounts/horse_brown.glb`、`horse_white.glb`，保留用户提供的真实毛色和贴图，双方坐骑可分别选色。鞍座与鞍垫使用用户提供的马鞍，侧垫分别适配两匹马，马镫跟随骑手靴子；`rider_pose.gd` 在动画后通过SkeletonModifier3D固定髋部和跨马双腿，保留上身攻防，不修改原始人物GLB；`mounted_combat.gd`定义枪刺、刀戟挥斩和骑乘技能。站立马匹的身体碰撞与骑乘者合并为同一角色碰撞体，当前不支持独立击杀马匹。用户马匹原件在 `source-assets/mounts/`，参考骨架、动作和许可在 `source-assets/animations/horse/`。
+`horse_visual.gd` 使用 `assets/mounts/horse_brown.glb`、`horse_white.glb`，保留用户提供的真实毛色和贴图，双方坐骑可分别选色。鞍座与鞍垫使用用户提供的马鞍，侧垫分别适配两匹马，马镫跟随骑手靴子；`rider_pose.gd` 在动画后通过SkeletonModifier3D固定髋部和跨马双腿，保留上身攻防，不修改原始人物GLB；`mounted_combat.gd`定义枪刺、刀戟挥斩和骑乘技能。站立马匹的身体碰撞与骑乘者合并为同一角色碰撞体，当前不支持独立击杀马匹。用户马匹原件在 `../../shared-assets/source/wenfeng-web/mounts/`，参考骨架、动作和许可在 `../../shared-assets/source/wenfeng-web/animations/horse/`。
 
 用户提供的 `马_棕色.glb` / `马_白色.glb` 原件仅用于归档：原导出无动画，骨骼静止变换与逆绑定矩阵异常且几乎所有权重集中于Root，不能直接用于跑步。网页副本保留外观、UV和贴图，按已验证的四足参考骨架重新绑定并接入CC0站立/行走/奔跑动作；转换方式与数据详见 `tools/prepare_mounts.py` 及 `assets/mounts/` 内记录。
 
@@ -82,20 +82,20 @@ Sites v22（2026-10-30）的启动包约13MB。完整约147MB发布包在文件�
 
 赵云步战单挑的前跑与后退改用 CMU 真人录制动作09_01、136_25（Normal Walk Backwards）。按来源完整周期匹配实际位移：前进仍为2.85m/s，后退为1.05m/s；后退沿用正常倒走动作并统一加快节奏，快速脱离继续使用闪避。原46段动画保留，其他角色、马战和RPG继续使用原片段。
 
-离线仅做骨架参考姿态适配、恒定高度摆放、朝向/根位移处理和统一时间缩放。脚掌参考依据实际鞋底，保留真人原有抬脚与脚掌转动；上肢沿用持枪姿态并跟随真人躯干。未使用此前被否决的程序脚步轨迹。来源、原始ASF/AMC和使用条款在 `source-assets/animations/cmu-locomotion/`；`tools/prepare_recorded_locomotion.py` 从精确归档的旧运行基线追加两个新片段，可独立重建。若重新准备整个角色库，最后运行这一步，再导出Web。
+离线仅做骨架参考姿态适配、恒定高度摆放、朝向/根位移处理和统一时间缩放。脚掌参考依据实际鞋底，保留真人原有抬脚与脚掌转动；上肢沿用持枪姿态并跟随真人躯干。未使用此前被否决的程序脚步轨迹。来源、原始ASF/AMC和使用条款在 `../../shared-assets/source/wenfeng-web/animations/cmu-locomotion/`；`tools/prepare_recorded_locomotion.py` 从精确归档的旧运行基线追加两个新片段，可独立重建。若重新准备整个角色库，最后运行这一步，再导出Web。
 
 步战切换前进、侧步、后退时保留归一化步态相位，方向选择增加迟滞，播放速率平滑变化。六位武将重新烘焙后的七种移动片段保留16%的作者原始上身摆动，再以同一武器轴求解双臂握持，避免腰以上完全冻结。仍使用已归档的 KayKit CC0 动作；本轮未替换用户人物原件，枪矛的进攻仍为双手直刺。
 
 `combat_motion.gd` 在原动作之后加入小幅腰胸惯性、呼吸和视线稳定；攻击有效窗口及大招期间不叠加姿态偏移。`rider_pose.gd` 通过阻尼弹簧吸收实际马鞍倾斜、转弯与加减速，髋部与跨马双腿继续保持原来的座点和净空约束。骑手及马匹每次骨骼更新后都会重新对齐座点，并刷新双手兵器附着，避免低帧率下多个物理帧共用旧马鞍高度。
 
-技能特效共用 `textured_skill_fx.gd` 的纹理合批层：柔化烟尘与火星轮廓，加入柔光聚能和分层刀枪光痕，收窄粗硬冲击圈。枪刺与挥砍保留各自的方向，径向震喝才使用周身效果；大招光痕等待实际 strike/finish 事件，视觉不扩大伤害范围。新素材来自 [Kenney Particle Pack 1.1](https://kenney.nl/assets/particle-pack) 的五张 CC0 PNG；运行副本均为256×256，合计113,569字节。原图、许可、来源及SHA256保存在 `source-assets/vfx/kenney/`。每层使用合批网格，统一最多24层短时效果，支持暂停、取消及完整回收，无需依赖HDR或bloom。
+技能特效共用 `textured_skill_fx.gd` 的纹理合批层：柔化烟尘与火星轮廓，加入柔光聚能和分层刀枪光痕，收窄粗硬冲击圈。枪刺与挥砍保留各自的方向，径向震喝才使用周身效果；大招光痕等待实际 strike/finish 事件，视觉不扩大伤害范围。新素材来自 [Kenney Particle Pack 1.1](https://kenney.nl/assets/particle-pack) 的五张 CC0 PNG；运行副本均为256×256，合计113,569字节。原图、许可、来源及SHA256保存在 `../../shared-assets/source/wenfeng-web/vfx/kenney/`。每层使用合批网格，统一最多24层短时效果，支持暂停、取消及完整回收，无需依赖HDR或bloom。
 
 《问锋》与《长坂行》共用本目录的 Godot 角色、动作和特效模块；RPG保留专属表现入口 `rpg_skill_fx.gd`。两款网站仍分别构建、分别发布，各自保留Site身份、入口和浏览器存档。当前开发与核查记录见 `qa/progress.md`；本轮最终原生/浏览器复测、Web导出及两个Sites部署结果由发布流程补记。
 
 
 ## 动作节拍与冲击层次（2026-10-24）
 
-本轮对照《黑神话：悟空》《艾尔登法环》《光与影：33号远征队》的官方资料与可读取画面，强化起手、出手、收势以及动作/镜头/特效的协同；来源与实际查看范围见 [参考记录](source-assets/vfx/kenney/PRESENTATION_REFERENCES.md)。参考作品仅用于表现研究，新增运行素材使用免费 Kenney CC0 纹理、KayKit / UAL2 CC0 动画及程序网格。
+本轮对照《黑神话：悟空》《艾尔登法环》《光与影：33号远征队》的官方资料与可读取画面，强化起手、出手、收势以及动作/镜头/特效的协同；来源与实际查看范围见 [参考记录](../../shared-assets/source/wenfeng-web/vfx/kenney/PRESENTATION_REFERENCES.md)。参考作品仅用于表现研究，新增运行素材使用免费 Kenney CC0 纹理、KayKit / UAL2 CC0 动画及程序网格。
 
 `attack_tempo.gd` 只重定时 Spine 以上的普通轻重击：起手逐步蓄势、临触前加速、收招短停后回稳。髋部、双腿和脚趾始终保持原 key，避免延迟原脚步而产生滑步。命中有效区间及前后各50ms保持全部原骨骼姿态，普通轻重击的总时长保留；Q/E/U使用下文的武将独立阶段与动作。破风声在有效段前55ms附近随实际出手触发，打断不会补响。
 
@@ -130,7 +130,7 @@ Q/E/U按动作、步法、命中几何与招式阶段区分，步战和马战均
 | 吕布 | 画戟撩天：由下向上挑戟 | 辕门回旋：短进旋戟 | 无双方天阵：六戟预示后包夹固定阵心 |
 | 许褚 | 回旋断刃：单抛当前刀或剑 | 架刀反震：挡击后斜劈反震 | 虎啸回刃：三把当前兵器错峰扇形抛回 |
 
-免费来源补充了 [Quaternius UAL2 Standard](https://quaternius.itch.io/universal-animation-library-2) 的 Sword_Dash 冲步 / Sword_Block 架刀，原件与许可、SHA256见 `source-assets/animations/ual2/metadata-2026-10-24.json`。许褚冲刀组合 UAL2 冲步与 KayKit 近身横切。`tools/signature_motion.py` 在CC0来源上离线编排不同腰肩、兵器路径与步法，再由现有重定向与持握求解烘焙；未购买Source版，未修改用户原始模型。
+免费来源补充了 [Quaternius UAL2 Standard](https://quaternius.itch.io/universal-animation-library-2) 的 Sword_Dash 冲步 / Sword_Block 架刀，原件与许可、SHA256见 `../../shared-assets/source/wenfeng-web/animations/ual2/metadata-2026-10-24.json`。许褚冲刀组合 UAL2 冲步与 KayKit 近身横切。`tools/signature_motion.py` 在CC0来源上离线编排不同腰肩、兵器路径与步法，再由现有重定向与持握求解烘焙；未购买Source版，未修改用户原始模型。
 
 双手持杆采用自然握杆方向与前臂滚转分配；运行时 `wrist_solver.gd` 同步约束接触修正，避免肘部IK完成后让腕关节独自补偿全部旋转。验收包括双手掌杆接触、腕部屈伸与残留滚转、骨长、真实蒙皮腕口形变和近景画面。
 
@@ -154,7 +154,7 @@ AI近距撞停会先短倒退、刹住转向，再沿确定侧向加速脱离，
 
 各阵列使用释放时的目标与路线，不追踪瞬移；每个实体沿可见路线真实接触才结算，每实体对同一对手最多一次。可横移、闪避或策马离开路线，墙体阻挡施放/生成位置及实际飞行。大招满额名义伤害分别为70/72/72/70/72/66，格挡、闪离和墙体会影响实战结果。足骑同机制采用不同生成高度，马战需实际通过骑手受击体积。Q/E继续保留原招式，包括关羽地面推进刀气、张飞战吼和许褚单刃回旋。
 
-所有可选装备的阵列网格在场景启动时预暖，按当前 `Roster.WEAPONS` 路径读取；原始GLB不改写。`weapon_array` 的五种 `formation` 使用共享单元网格与实例尺度；骑阵保留四姿态低精度网格，每骑4,894三角形，不增加六套骨架。短时表现层最多24，特殊技最多18实体/6组，支持暂停、取消、死亡与完整回收。来源与哈希见 [单挑素材说明](source-assets/vfx/duel/README.md) 和 `source-assets/vfx/duel/ARMY_SOURCE.json`。
+所有可选装备的阵列网格在场景启动时预暖，按当前 `Roster.WEAPONS` 路径读取；原始GLB不改写。`weapon_array` 的五种 `formation` 使用共享单元网格与实例尺度；骑阵保留四姿态低精度网格，每骑4,894三角形，不增加六套骨架。短时表现层最多24，特殊技最多18实体/6组，支持暂停、取消、死亡与完整回收。来源与哈希见 [单挑素材说明](../../shared-assets/source/wenfeng-web/vfx/duel/README.md) 和 `../../shared-assets/source/wenfeng-web/vfx/duel/ARMY_SOURCE.json`。
 
 角色动作仍为已归档免费 KayKit / Quaternius UAL1、UAL2 的重编阶段，结合程序兵器阵列与骑姿求解；骑兵奔跑取自已有 Quaternius CC0 Gallop。没有新增动捕、付费素材或提取商业参考游戏资源，不把用户模型声明为CC0。马战机制参考骑马作战的油门、转向和左右出手关系，不宣称完整复现商业游戏。
 
@@ -170,7 +170,7 @@ AI近距撞停会先短倒退、刹住转向，再沿确定侧向加速脱离，
 
 ## 山门秋庭表现样板（2026-10-28）
 
-《问锋》步战庭院改为青灰石板、暗朱木构、弧面叠瓦、石阶和竹林秋树；Poly Haven CC0 石材/木材带法线与 mipmap，山林全景为本项目新生成的图像。自定义天空映射对首尾做重叠过渡。静态合批保留有索引与无索引几何，避免屋瓦漏绘。素材来源、哈希与生成提示词在 `source-assets/environment/autumn_court/`。
+《问锋》步战庭院改为青灰石板、暗朱木构、弧面叠瓦、石阶和竹林秋树；Poly Haven CC0 石材/木材带法线与 mipmap，山林全景为本项目新生成的图像。自定义天空映射对首尾做重叠过渡。静态合批保留有索引与无索引几何，避免屋瓦漏绘。素材来源、哈希与生成提示词在 `../../shared-assets/source/wenfeng-web/environment/autumn_court/`。
 
 赵云、马超普通三连和重击追加八段 Duel 专用全身动画。旧运行模型的原动画、网格、贴图和绑定数据均保留；RPG 和马战继续使用原片段。`duel_motion_polish.gd` 将髋部平移与身体旋转沿同一可行姿态路径推进，再检查真实握持和碰撞，修复近身收枪的肘腕突跳。单独重做可用 `PYTHONPATH=/path/to/python/dependencies python3 tools/prepare_polearms.py --duel-polish-only`（需要 NumPy、SciPy、Pillow）；该模式默认只处理赵云、马超，不支持的角色在写入前拒绝。
 

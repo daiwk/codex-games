@@ -24,9 +24,10 @@ sys.path.insert(0, str(SHARED / "tools"))
 from gltf_tools import GLB, compact_buffers, write_glb
 import prepare_polearms as polearms
 
-SOURCE = ROOT / "source-assets/characters/山贼.glb"
-REFERENCE = SHARED / "source-assets/characters/zhaoyun.glb"
-OUTPUT = SHARED / "godot/assets/characters/bandit.glb"
+REPO = ROOT.parents[1]
+SOURCE = REPO / "shared-assets/source/changban-rpg/characters/山贼.glb"
+REFERENCE = polearms.ASSETS / "characters/zhaoyun.glb"
+OUTPUT = polearms.GAME / "assets/characters/bandit.glb"
 RUNTIME_MANIFEST = OUTPUT.with_name("animation_manifest.json")
 
 
@@ -211,7 +212,7 @@ def main():
         bound = temporary / "bandit-bind.glb"
         metrics = rebuild_bind(bound)
         sources = {key: polearms.Sampler(polearms.KAY / ("Rig_Medium_" + name + ".glb")) for key, name in [("melee", "CombatMelee"), ("general", "General"), ("basic", "MovementBasic"), ("advanced", "MovementAdvanced")]}
-        fingers = polearms.Sampler(SHARED / "source-assets/animations/ual1/UAL1_Standard.glb")
+        fingers = polearms.Sampler(polearms.ASSETS / "animations/ual1/UAL1_Standard.glb")
         polearms.ASSETS, polearms.GAME = temporary, temporary / "game"
         (polearms.GAME / "assets/characters").mkdir(parents=True)
         polearms.CHARACTERS["bandit"] = (bound.name, 3.05)
@@ -221,9 +222,9 @@ def main():
         resize_images = polearms.resize_images
         polearms.resize_images = lambda scene, binary, maximum=1024, normal_maximum=None: resize_images(scene, binary, maximum, 512)
         record = polearms.bake("bandit", bound.name, sources, fingers)
-        record["source"] = {"site": "changban-rpg", "file": "source-assets/characters/山贼.glb", "sha256": original_sha}
+        record["source"] = {"site": "changban-rpg", "file": SOURCE.relative_to(REPO).as_posix(), "sha256": original_sha}
         record["model_scale"] = 1.80
-        record["binding_reconstruction"] = {"reason": "Original zero-length rest rig, corrupted inverse binds and 6993/6994 vertices bound to Hips", "reference": "../wenfeng-web/source-assets/characters/zhaoyun.glb", "reference_sha256": digest(REFERENCE), "geometry": "Entirely the user bandit mesh; original positions, indices, UV and material maps retained", "method": "Anatomically fitted Mixamo rest skeleton; limb-separated weight transfer and welded-topology smoothing", **metrics}
+        record["binding_reconstruction"] = {"reason": "Original zero-length rest rig, corrupted inverse binds and 6993/6994 vertices bound to Hips", "reference": REFERENCE.relative_to(REPO).as_posix(), "reference_sha256": digest(REFERENCE), "geometry": "Entirely the user bandit mesh; original positions, indices, UV and material maps retained", "method": "Anatomically fitted Mixamo rest skeleton; limb-separated weight transfer and welded-topology smoothing", **metrics}
         record["provenance"] = "User Tripo geometry/materials: not CC0. KayKit Free 1.1 animation and Quaternius UAL1 finger pose: CC0-1.0."
         generated = polearms.GAME / "assets/characters/bandit.glb"
         record["runtime_sha256"] = digest(generated)

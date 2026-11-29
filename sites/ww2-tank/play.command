@@ -1,7 +1,12 @@
 #!/bin/sh
 set -eu
 
-project_dir="$(CDPATH= cd -- "$(dirname -- "$0")/godot" && pwd)"
+site_dir="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
+project_dir="$site_dir/godot"
+asset_tool="$site_dir/../../tools/materialize_assets.py"
+if [ ! -f "$asset_tool" ]; then
+    asset_tool="$site_dir/tools/materialize_assets.py"
+fi
 engine="${WW2_TANK_GODOT:-}"
 if [ -z "$engine" ]; then
     for candidate in godot4 godot /Applications/Godot.app/Contents/MacOS/Godot "$HOME/Downloads/Godot.app/Contents/MacOS/Godot"; do
@@ -17,5 +22,6 @@ if [ -z "$engine" ]; then
     exit 1
 fi
 
+python3 "$asset_tool" ww2-tank --destination "$project_dir"
 "$engine" --headless --path "$project_dir" --import --quiet
 exec "$engine" --path "$project_dir" "$@"

@@ -17,9 +17,10 @@ from scipy.spatial import cKDTree
 from gltf_tools import GLB, write_glb
 
 ROOT = Path(__file__).resolve().parents[1]
-ASSETS = ROOT / 'source-assets'
+REPO = ROOT.parents[1]
+ASSETS = REPO / 'shared-assets/source/wenfeng-web'
 SOURCE = ASSETS / 'mounts/马鞍.glb'
-OUTPUT = ROOT / 'godot/assets/mounts/saddle.glb'
+OUTPUT = REPO / 'shared-assets/runtime/wenfeng-web/assets/mounts/saddle.glb'
 CONFIG = OUTPUT.with_name('saddle_manifest.json')
 WIDTH_SCALE = .82
 HEIGHT_SCALE = .78

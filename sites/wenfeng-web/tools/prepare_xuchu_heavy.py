@@ -16,7 +16,7 @@ WEB = TOOLS.parent
 REPO = WEB.parents[1]
 LAB = TOOLS / "xuchu_ual1_lab"
 FIT = LAB / "high_guard"
-BASELINES = WEB / "source-assets/animations/runtime-baselines"
+BASELINES = REPO / "shared-assets/source/wenfeng-web/animations/runtime-baselines"
 
 
 def sha(path):

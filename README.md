@@ -6,7 +6,9 @@
 
 另有独立的骑马探索 RPG「长坂行 · 赵云传」：控制赵云在连续郊野中行旅，清剿游骑升级，按 2 / 4 / 6 / 8 / 10 级依次挑战马超、许褚、张飞、关羽和吕布，胜出获得装备与经验。两款游戏使用不同的网站入口和独立的浏览器存档，复用同一套原始素材。
 
-RPG 的构建说明见 [长坂行目录](sites/changban-rpg/README.md)，新增素材建模可用 [Tripo 提示词](sites/changban-rpg/ASSET_PROMPTS.md)。山贼原始 GLB 单独保存在 `sites/changban-rpg/source-assets/characters/`。
+RPG 的构建说明见 [长坂行目录](sites/changban-rpg/README.md)，新增素材建模可用 [Tripo 提示词](sites/changban-rpg/ASSET_PROMPTS.md)。山贼原始 GLB 在 [长坂行素材](shared-assets/source/changban-rpg/characters/)。
+
+坦克战役和本地启动说明见 [二战：装甲战线](sites/ww2-tank/README.md)。
 
 ## 在本地游玩
 
@@ -56,18 +58,17 @@ python3 play.py --game rpg --check # 检查 RPG 资源完整性
 play.py / play.command / play.bat   本地启动入口
 play-rpg.command / play-rpg.bat     RPG 本地启动入口
 sites/changban-rpg/                独立 RPG 网页、输出、构建工具及 Tripo 提示词
+sites/ww2-tank/                    坦克战役和独立网页构建
+shared-assets/                     游戏模型、动作、贴图、音效、字体及其许可
 sites/wenfeng-web/
   dist/                            可直接运行、部署的完整网页游戏
   web/                             网页外壳、加载器、样式与浏览器桥接源码
-  godot/                           网页版 Godot 游戏源码、优化资源与回归工具
-  source-assets/                   原始人物、武器、坐骑、动作与许可
+  godot/                           网页版 Godot 游戏源码和回归工具
   tools/                           可选的 Web 重建工具
   .openai/hosting.json              已有 Sites 项目标识
 ```
 
-网站相关素材已统一迁入 `sites/wenfeng-web/source-assets/`，包括六位武将、八把武器、棕白马、马鞍、当前使用的免费动作及许可。刀、剑和赵云、马超的原枪均保留。该目录的 `glb-manifest.json` 记录 24 个原始 GLB 的相对路径、大小与 SHA256；迁移未改动任何保留的 GLB 内容。
-
-吕布模型已移除两条翎尾末端的灰色片面，未经修改的原文件保存在 `sites/wenfeng-web/source-assets/originals/吕布.glb`，修复记录在同目录。运行游戏使用 `sites/wenfeng-web/godot/` 中的网页优化资源。未使用的人物历史版本、重复马匹格式及与网站无关的旧 `godot-games/` 目录已清理。
+原始 GLB、动作和许可见 [共享素材目录](shared-assets/README.md)。其中 `source/wenfeng-web/glb-manifest.json` 记录 24 个原始 GLB 的相对路径、大小与 SHA256。未修复前的吕布 GLB 与修复记录仍在 `shared-assets/source/wenfeng-web/originals/`。
 
 长兵器动作按武器区分：刀、戟可斩扫，枪、蛇矛的三段连招、重击与进攻技能均为突刺。双手动作使用 [KayKit Character Animations Free 1.1](https://kaylousberg.itch.io/kaykit-character-animations)（CC0），已重定向并烘焙到模型中。
 
