@@ -1,0 +1,13 @@
+墨行记 · InkWanderer
+
+角色底模和骨架出自本仓库 shared-assets/runtime/wenfeng-web/assets/characters/bandit.glb。
+从 bandit.glb 和 zhaoyun.glb 中选用同骨架的步战动作，不含赵云角色网格。
+相关动作使用 KayKit Character Animations、Quaternius UAL 的素材及 CMU 步态。
+The data used in this project was obtained from mocap.cs.cmu.edu.
+The database was created with funding from NSF EIA-0196217.
+步态来源为 09_01 和 136_25。详见本目录的许可文件。
+斗笠、飘带、衣摆、长刀、山水、墨竹、场景特效、声效与配乐为本项目制作。
+中文字体为 Zhi Mang Xing 及 Noto Serif CJK SC 的字符子集，沿用 SIL OFL 1.1。
+游戏使用 Godot Engine 4.7.2，详见 Godot-LICENSE.txt 和 Godot-THIRD-PARTY.txt。
+
+墨骊的马匹外观和鞍具使用本仓库提供的运行时素材。马匹骨骼和步态源自 Quaternius Farm Animal Pack，见 Horse-CC0.txt。

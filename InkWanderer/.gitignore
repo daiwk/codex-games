@@ -1,0 +1,6 @@
+build/
+.cache/
+media/*.mp4
+override.cfg
+assets/mounts/*.jpg
+assets/traveller_Linen.jpg
