@@ -9,6 +9,11 @@ const CINNABAR = Color("b02517")
 const DULL = Color("646960")
 const LEFT_PALM = Vector3(.00958,.05918,.00580)
 const RIGHT_PALM = Vector3(.00888,.05496,-.00430)
+# Only these joints receive global IK or saddle transforms. The imported
+# clips key rotations and the root translation, not scale or bone lengths.
+const SOLVED_JOINTS := [0,1,2,3,4,6,7,8,9,11,15,16,17,42,43,44]
+var bind_offsets := PackedVector3Array()
+var bind_scales := PackedVector3Array()
 var sk: Skeleton3D
 var ap: AnimationPlayer
 var body: Node3D
@@ -77,6 +82,10 @@ func setup(index: int):
 	cloth.set_shader_parameter("wash",[.0,.07,-.075,.18][index])
 	skin.material_override = cloth
 	sk = body.find_children("*","Skeleton3D")[0]
+	for i in sk.get_bone_count():
+		var bind := sk.get_bone_rest(i)
+		bind_offsets.append(bind.origin)
+		bind_scales.append(bind.basis.get_scale())
 	ap = body.find_children("*","AnimationPlayer")[0]
 	ap.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
 	for key in ["Idle","DuelMocapRun","DuelMocapWalkBack"]:
@@ -176,6 +185,13 @@ func motion(clip: String, blend: float, rate: float):
 	ap.play(clip,0.,rate)
 
 func advance_motion(dt: float):
+	# Decomposing a solved global pose leaves small local scale and
+	# translation changes. Never feed those back into the next solve.
+	# Keep animated root motion and the rotation snapshot used for blending.
+	for joint_id in SOLVED_JOINTS:
+		sk.set_bone_pose_scale(joint_id,bind_scales[joint_id])
+		if joint_id!=0:
+			sk.set_bone_pose_position(joint_id,bind_offsets[joint_id])
 	ap.advance(dt)
 	if previous_pose.is_empty(): return
 	blend_clock += dt

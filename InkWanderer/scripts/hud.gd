@@ -88,7 +88,7 @@ func boss_bar(x: float):
 	var b = game.boss
 	var w := minf(558.,size.x*.35)
 	haze(Vector2(x,69),Vector2(w*.92,138))
-	text("墨魇 · 渡厄" + ("    狂澜" if b.furious else ""),x,53,37,SEAL if b.furious else BLACK,true,true,2)
+	text("墨魇  渡厄" + ("    狂澜" if b.furious else ""),x,53,37,SEAL if b.furious else BLACK,true,true,2)
 	stroke(x-w*.5,78,w,13,Color(BLACK,.32))
 	if b.hp>0.: stroke(x-w*.5,78,w*b.hp/b.max_hp,13,SEAL)
 	if b.tell>=0.: text(b.SIGNS[b.pattern],x,139,44,SEAL,true,true,4)

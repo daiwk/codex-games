@@ -518,7 +518,7 @@ func _physics_process(dt):
 		finish(dt)
 	elif mode=="ready":
 		for a in party:
-			a.skin.ap.advance(dt)
+			a.skin.advance_motion(dt)
 			a.skin.pose(dt,0,false,false,0.,0.,0.)
 	if boss and mode in ["ready","battle"]:
 		boss.regalia.advance(dt if stop<=0. else 0.,boss.pattern,boss.tell,water)

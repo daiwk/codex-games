@@ -42,9 +42,20 @@ python3 tools/record.py --boss
 
 构建结果在本地 build 目录。site.py 生成可独立托管的 InkWanderer-Web.zip，并在 ink-site/dist 生成适合文件大小受限的静态站点，用浏览器的 DecompressionStream 还原游戏数据。录制需要图形设备和带 libx264、AAC 的 FFmpeg。脚本临时写入 override.cfg，驱动 Godot Movie Maker 输出 900 帧及混音。首阵和首领战分别输出到 media/InkWanderer.mp4 和 media/Duel.mp4。可用 `-- --demo --boss --audit` 在 Godot 中重放相同指令。视频与编译结果保留在本地，仓库提供分镜、源码和生成工具。
 
+### 竖屏素材
+
+tools/film_take.gd 使用单独的竖屏摄影机，仅供录制。lake 与 boss 通过正式战斗逻辑重放输入，保留界面。opening 和 grove 为特写，layers、ride、end 用于讲解场景分层与展示坐骑。tools/making_of.gd 用当前骨骼解算结果生成慢动作演示。可使用以下命令录制原始素材，调试视窗不参与游戏发布。
+
+```sh
+godot --resolution 1080x1920 --disable-vsync --fixed-fps 60 --write-movie build/boss.avi --quit-after 1020 -s tools/film_take.gd -- --take=boss --demo --boss
+godot --resolution 1080x1350 --disable-vsync --fixed-fps 60 --write-movie build/rig.avi --quit-after 480 -s tools/making_of.gd
+```
+
 ## 小红书小工具
 
-[小工具容器规范](https://miniapp-sandbox.xiaohongshu.com/minitool/doc) 禁止 WebAssembly。minitool 是独立的离线 Canvas 2D 适配版。四张图集从同一组骨骼与坐骑动画渲染，共 256 帧。按每帧投影坐标绘制拖尾，复用渡口场景、首领、马战、技能和心法。采用侧向角色帧、碰撞范围判定和合成提示音，省去实时三维光影、竹海切换和长配乐。支持横竖屏与多点触控。在具备相应客户端能力时使用安全区、短振动和战斗常亮。无网络依赖。
+[小工具容器规范](https://miniapp-sandbox.xiaohongshu.com/minitool/doc) 禁止 WebAssembly。minitool 是独立的离线 Canvas 2D 适配版。四张图集从同一组骨骼与坐骑动画渲染，共 256 帧。按每帧投影坐标绘制拖尾，复用渡口场景、首领、马战、技能和心法。采用侧向角色帧、碰撞范围判定和合成提示音，省去实时三维光影和长配乐。支持横竖屏与多点触控。在具备相应客户端能力时使用安全区、短振动和战斗常亮。无网络依赖。
+
+小工具的椭圆场地宽 48 米，纵深 40 米。左侧拖动摇杆，点地面也能前往，点敌人会接近并优先瞄准。骑乘时可借助罗盘和屏外箭头找回目标。攻击起手可以闪避，收招时可接下一招。开场或点「歇」后能切换竹海和渡口，键盘用 **B**。换景会保留当局进度。
 
 ```sh
 # 可选，更新角色或场景后重绘，需要 Godot 图形窗口

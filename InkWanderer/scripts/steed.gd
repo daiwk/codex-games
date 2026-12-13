@@ -7,6 +7,7 @@ const TACK := preload("res://assets/mounts/saddle.glb")
 const WASH := preload("res://shaders/steed.gdshader")
 const BACK := Vector3(.00068, 1.59989, -.18)
 const SEAT := Vector3(0, .21308, .075)
+const NECK := [5,6,7,8]
 const HOOVES := ["FF.L", "FF.R", "FFB.L", "FFB.R"]
 
 var seat := Vector3.ZERO
@@ -134,6 +135,10 @@ func advance(dt: float, speed: float, charge: bool, water: bool) -> void:
 	if _ap.current_animation != gait:
 		_ap.play(gait,.13)
 	_ap.speed_scale = rate
+	# Neck bends are a one-frame overlay. The horse animates translations
+	# but has no scale tracks to erase scale drift from the previous bend.
+	for joint in NECK:
+		_rig.set_bone_pose_scale(joint,_rig.get_bone_rest(joint).basis.get_scale())
 	_ap.advance(dt)
 	# Lower the poll under sweeping strikes. Load from the withers, not the
 	# muzzle, so the bridle and the head follow the same articulated chain.
@@ -142,7 +147,7 @@ func advance(dt: float, speed: float, charge: bool, water: bool) -> void:
 	if _skin.action in ["a","b","skill","lunge"]:
 		sweep = smoothstep(0.,.145,phase) * (1.-smoothstep(.78,1.,phase))
 	_duck = move_toward(_duck,sweep,dt*13.)
-	for joint in [5,6,7,8]:
+	for joint in NECK:
 		var neck := _rig.get_bone_global_pose(joint)
 		var nod: float = [.449,.205,-.09,-.30][joint-5]
 		neck.basis = Basis(Vector3.RIGHT,nod*_duck) * neck.basis

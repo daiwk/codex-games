@@ -1,6 +1,6 @@
 """Package the Web export for static hosts with a 25 MiB single-file limit."""
 from pathlib import Path
-import gzip, shutil, json
+import gzip, shutil, json, hashlib
 from zipfile import ZipFile, ZIP_DEFLATED
 root = Path(__file__).resolve().parents[1]
 out = root / 'build/ink-site/dist'
@@ -25,7 +25,8 @@ with ZipFile(root / 'build/InkWanderer-Web.zip','w',ZIP_DEFLATED) as archive:
             for offset in range(0,len(packed),chunk):
                 name = src.name + '.part' + str(offset//chunk)
                 (out/name).write_bytes(packed[offset:offset+chunk])
-                filenames.append(name)
+                # A cached prior game pack must not be paired with the new loader.
+                filenames.append(name+'?v='+hashlib.sha256(packed[offset:offset+chunk]).hexdigest()[:16])
             parts[src.name]=filenames
         elif src.name!='index.html':
             shutil.copyfile(src,dest)
