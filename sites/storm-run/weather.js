@@ -1,5 +1,4 @@
 import * as T from 'three';
-import {hazardsFor} from './storm.js';
 import {track, starts, generator, smooth, clamp, mix} from './track.js';
 
 // Alternate storm cells on either side of the road, with a calmer stretch
@@ -157,15 +156,21 @@ function lightning(scene,params) {
   const mats=[.95,.23,.058].map(opacity=>new T.MeshBasicMaterial({
     transparent:true,color:0xc0dfff,opacity,side:T.DoubleSide,depthWrite:false,blending:T.AdditiveBlending,fog:false
   }));
-  let last=-1;
-  return (s,t,storm)=>{
-    const epoch=Math.floor((t+2.3)/5.6), phase=(t+2.3)%5.6;
+  let last,session,randTime,next,fired;
+  return (s,t,storm,weather)=>{
+    // Distant storms have their own irregular rhythm, independent of damage.
+    if(session!==weather) {
+      session=weather;randTime=generator(weather.seed^0x82ecf41);
+      next=1+randTime()*5;last=fired=-Infinity;
+    }
+    while(t>=next){fired=next;next+=2.7+randTime()*5.9;}
+    const phase=t-fired;
     const flash=storm*(Math.exp(-phase*12)+.68*Math.exp(-Math.abs(phase-.245)*24));
     params.uFlash.value=flash;
     group.visible=flash>.02;
-    if(!group.visible||last===epoch)return false;
-    last=epoch;
-    const rand=generator(epoch+58231);
+    if(!group.visible||last===fired)return false;
+    last=fired;
+    const rand=generator(weather.seed+Math.floor(1000*fired));
     for(const m of group.children)m.geometry.dispose();
     group.clear();
     group.position.copy(track.point(s+405));
@@ -195,8 +200,8 @@ function lightning(scene,params) {
   };
 }
 
-// Reuse one short-range hazard rig. The closest two incident sites are
-// separated by over 400 m, so only one can be inside this draw window.
+// The single shared effect is dormant until a warning is actually issued.
+// Render the same simulation-time impact window that the drivers see.
 function roadsideStorm(scene) {
   const root=new T.Group();
   root.name='Road weather';scene.add(root);
@@ -313,20 +318,21 @@ function roadsideStorm(scene) {
     root.add(mesh);
   }
   dust.renderOrder=6;rubble.castShadow=true;
-  let previous,cell,played=false;
+  let cell,played=false;
   return (g,p)=>{
-    const route=hazardsFor(g.stage);
-    const h=route.find(o=>o.s>g.s-114&&o.s<g.s+260);
-    root.visible=!!h&&g.mode!=='menu'&&g.mode!=='help';
+    const h=g.weather.active;
+    root.visible=!!h&&h.s>g.s-110;
     if(!root.visible)return false;
-    const d=h.s-g.s, sign=Math.sign(h.x), t=g.time;
+    const sign=Math.sign(h.x), t=g.time,age=h.age+(g.finale?.age||0);
+    const dt=age-h.delay,progress=clamp(age/h.delay);
     const electric=h.kind==='bolt',swirl=h.kind==='vortex';
-    const fade=smooth(-110,-48,d)*(1-smooth(170,260,d));
-    if(g!==previous||h!==cell) {
-      previous=g;cell=h;played=false;
+    const fade=smooth(0,.075,age)*(1-smooth(h.duration-.14,h.duration,dt));
+    if(!fade){root.visible=false;return false;}
+    if(h!==cell) {
+      cell=h;played=false;
       root.position.copy(track.point(h.s,h.x));
       root.rotation.set(Math.atan(track.grade(h.s)),-track.heading(h.s),0,'YXZ');
-      target.scale.set(h.radius*2.17,15,1);
+      bolt.scale.x=(h.variation>.5?1:-1)*(.86+h.variation*.3);
       halo.visible=bolt.visible=electric;
       dust.visible=rubble.visible=!electric;
       if(!electric){
@@ -340,21 +346,24 @@ function roadsideStorm(scene) {
         rubble.instanceColor.needsUpdate=dust.instanceColor.needsUpdate=true;
       }
     }
-    target.material.opacity=fade*(.86+.14*Math.sin(8*t));
+    target.scale.set(h.radius*2.17,7+7*(1-progress),1);
+    target.material.opacity=fade*(.86+.14*Math.sin(14*age));
     if(electric) {
-      // The strike intensifies just before the player reaches the live strip.
-      // Thunder is a crossing event, never a per-frame or pause effect.
-      const charge=Math.exp(-Math.abs(d-19)/17),flicker=.84+.16*Math.sin(t*12);
-      const amp=fade*flicker*(.73+charge*.74);
-      p.uStorm.value=Math.max(p.uStorm.value,fade*.72);
-      p.uFlash.value=Math.max(p.uFlash.value,charge*.46);
+      // The blue charge marks the point of impact. No sustained bolt before
+      // the actual strike. The second discharge fades while the road clears.
+      const charge=dt<0?0:Math.exp(-dt*8)+.58*Math.exp(-Math.abs(dt-.21)*19);
+      const amp=fade*(.44+charge*1.54)*(.92+.08*Math.sin(t*37));
+      p.uStorm.value=Math.max(p.uStorm.value,fade*progress*.65);
+      p.uFlash.value=Math.max(p.uFlash.value,charge*.48);
+      bolt.visible=dt>=0;
       bolt.material.uniforms.intensity.value=amp;
       bolt.material.uniforms.clock.value=t;
-      halo.material.opacity=amp;halo.scale.setScalar(8+4*charge);
-      if(d<25&&!played&&g.mode==='race') {played=true;return true;}
+      halo.material.opacity=dt<0?fade*(.38+.6*progress):amp;
+      halo.scale.setScalar(4+3*progress+6*charge);
+      if(dt>=0&&!played&&g.mode==='race') {played=true;return true;}
       return false;
     }
-    dust.material.opacity=fade*(swirl?.37:.22);
+    dust.material.opacity=fade*(swirl?.37:.31*smooth(-.21,.1,dt));
     for(const [i,[a,b,c,e]] of seeds.entries()) {
       if(i<dust.count) {
         const f=(a+t*(swirl?.46:.89))%1, angle=b*6.28+t*4.6;
@@ -364,11 +373,16 @@ function roadsideStorm(scene) {
         temp.position.set(x,swirl?f*10:f*1.8,swirl?Math.sin(angle)*r:(c-.5)*4);
         temp.scale.set(scale,scale,1);temp.rotation.set(0,0,e+t*(.3+b));temp.updateMatrix();dust.setMatrixAt(i,temp.matrix);
       }
-      const f=(b+t*(swirl?.53:.74))%1, angle=6.28*a+t*(3+2*e);
+      // One avalanche, not a continuous shower. Larger pieces come down
+      // first, then smaller fragments scatter and bounce through the dust.
+      const f=swirl?(b+t*.53)%1:clamp((age/h.delay-.24*b)/(1-.24*b));
+      const angle=6.28*a+t*(3+2*e);
       const radius=.27+2.6*f*f+c*1.2;
-      const size=(.061+c**5*(swirl?.29:.89))*smooth(0,.09,f)*(1-smooth(.9,1,f));
-      const x=swirl?Math.cos(angle)*radius:sign*((1-f)**3*4.6+a*3.2-2.1);
-      const y=swirl?f*(4.5+e*6):size*.44+Math.abs(Math.sin(f*7.5+1.59))*(1-f)**2*(2+e*4.3);
+      const size=(.061+c**5*(swirl?.29:1.32))*fade*(swirl?smooth(0,.09,f)*(1-smooth(.9,1,f)):smooth(0,.17,f));
+      const bounce=Math.max(0,dt+.11*c);
+      const x=swirl?Math.cos(angle)*radius:sign*((1-f)*(5+3*h.variation)+a*3.9-1.95-bounce*.87);
+      const y=swirl?f*(4.5+e*6):size*.39+(1-f*f)*(3.7+e*6.6)+
+        Math.abs(Math.sin(bounce*(7+2*a)))*Math.exp(-3.3*bounce)*(1+2*c);
       temp.position.set(x,y,swirl?Math.sin(angle)*radius:(e-.5)*5);
       temp.rotation.set(angle,b+t*4,a-t*2);temp.scale.set(size,size*.65,size*.77);
       temp.updateMatrix();rubble.setMatrixAt(i,temp.matrix);
@@ -398,7 +412,7 @@ export function createWeather(scene,tex,fx) {
     const {s,time,storm,rain,desert}=state;
     fx.uTime.value=time;fx.uWet.value=rain;fx.uLight.value=storm;
     p.uStorm.value=storm;p.uSand.value=desert;p.uRain.value=rain;
-    const hit=flash(s,time,storm);
+    const hit=flash(s,time,storm,state.weather);
     const strike=local(state,p);
     const power=p.uFlash.value;
     scene.fog.color.copy(alpine).lerp(dust,desert).lerp(gloom,storm).multiplyScalar(1+power*.7);
@@ -411,6 +425,6 @@ export function createWeather(scene,tex,fx) {
     skyLight.color.setHex(0xdfeeff).lerp(cold,storm);
     vortex(s,time,cam.position);
     precipitation(time,cam.position,rain,state.speed);
-    return hit||strike;
+    return strike?'close':hit?'distant':null;
   };
 }

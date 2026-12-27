@@ -7,7 +7,7 @@ registerHooks({resolve(specifier,context,next) {
 const {grid,drive}=await import('../race.js');
 const dt=1/120, silent=()=>{};
 function start(stage=0,difficulty=1) {
-  const g=grid(stage,stage%4,difficulty,true);
+  const g=grid(stage,(stage*2+difficulty)%10,difficulty,true,74628+stage*151+difficulty);
   g.mode='race';
   return g;
 }

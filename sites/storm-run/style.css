@@ -29,7 +29,7 @@ h1,h2{margin:8px 0 22px;letter-spacing:.035em;font-weight:1000;font-size:clamp(4
 #tracks svg{width:33%;height:58%;transform:skewX(7deg)}
 #tracks button[aria-pressed=true]{color:var(--accent);background:#0d1017d9;border-color:var(--accent)}
 #tracks button:hover{background:#424952cc;color:white}
-.actions{min-width:clamp(245px,19vw,410px);margin-right:.4vw}
+.actions{width:clamp(275px,21vw,440px);margin-right:.4vw}
 .garage{display:flex;gap:6px;margin-bottom:15px;justify-content:space-between;align-items:center}
 .garage .icon{background:none;backdrop-filter:none;width:30px;border:none}
 .garage .icon:hover,#vehicle:hover{color:var(--accent)}
@@ -81,7 +81,7 @@ kbd{display:inline-block;padding:4px 2px;border:1px solid #ffffff75;border-radiu
 #tracks button{width:10vw;height:39px;font-size:13px}
 #tracks svg{width:40%}
 #menu h1{font-size:34px;margin:5px 0 10px}
-.garage{margin-bottom:6px}.actions{min-width:210px}.primary{height:44px}.icon{width:34px;height:34px}
+.actions{width:clamp(208px,37vw,255px)}.primary{height:44px}.icon{width:34px;height:34px}
 .logo>div{font-size:25px}#time{font-size:17px;gap:5px;top:var(--v)}
 #rank{font-size:28px}.raceTop{gap:9px}#section{font-size:12px}
 #speed{font-size:45px}.meter{width:123px}#gear{font-size:13px}
@@ -90,19 +90,54 @@ kbd{display:inline-block;padding:4px 2px;border:1px solid #ffffff75;border-radiu
 @media(max-aspect-ratio:4/5){
 #menu{flex-direction:column;align-items:stretch;gap:14px;bottom:var(--v)}
 #tracks button{flex:1;height:43px}#tracks svg{width:35%}
-.garage{margin:0;max-width:50vw;gap:0}.actions{display:flex;gap:10px;justify-content:space-between}
-#start{width:40vw;font-size:16px;gap:6%}#start svg{width:18px}#vehicle{font-size:12px;padding:0}
+
+
 #keys{font-size:12px}kbd{min-width:45px;margin-right:5px}
 #time{top:calc(var(--v) + 52px)}
 #touch button{min-width:15vw}#rank{padding-right:8px}#rank small{font-size:14px}
 nav{gap:5px}.logo>div{font-size:22px}
 }
-#paint{display:flex;justify-content:center;gap:4px;transform:skew(-12deg)}
-#paint button{height:22px;width:38px;padding:3px}
-#paint button:before{content:'';height:8px;width:100%;background:var(--color);box-shadow:0 1px 4px #0004}
+#paint{display:flex;transform:skew(-10deg);padding-inline:3px}
+#paint button{height:28px;flex:1;padding:3px}
+#paint button:before{content:'';height:9px;width:100%;background:var(--color);box-shadow:0 1px 4px #0007}
 #paint button[aria-pressed=true]:before,#paint button:hover:before{outline:1.5px solid white;outline-offset:2px}
-.garage{margin-bottom:8px}
-@media(max-aspect-ratio:4/5){#paint{display:none}.garage{margin-bottom:0}}
+#paint button[aria-pressed=true]:before{height:13px}
+.garage{margin:0;gap:0}
+#vehicle{gap:11px;padding:0}
+#carNo{font:700 12px Arial;letter-spacing:.04em;color:#efeff3}
+#demo{display:flex;width:100%;height:36px;gap:9px;transform:skewX(-8deg);background:#091423c9;backdrop-filter:blur(7px);border-left:3px solid var(--beam);margin:2px 0 12px;padding:0 15px;font-size:14px;font-weight:750;letter-spacing:.055em}
+#demo svg{color:var(--beam);transform:skewX(8deg);width:18px;height:18px}
+#demo b{margin-left:auto}
+#demo kbd{min-width:20px;font-size:12px;padding:0;margin:0}
+#demo:hover,#demo:focus-visible{background:#263849eb}
+#demo:active{background:#041321}
+@media(pointer:coarse){#demo kbd{display:none}}
+@media(max-width:850px),(max-height:520px){
+  .garage .icon{height:30px;width:27px}
+  #vehicle{font-size:13px;gap:6px}
+  #carNo{font-size:11px}
+  #demo{height:30px;padding:0 10px;font-size:13px;margin-bottom:8px}
+  #paint button{height:24px}
+}
+@media(max-aspect-ratio:4/5),(max-width:585px) and (min-height:490px){
+  #menu{flex-direction:column;align-items:stretch;gap:12px;bottom:var(--v)}
+  #tracks button{flex:1;width:auto}
+  .actions{display:grid;width:auto;margin:0;grid-template-columns:1fr 37%;gap:3px 12px}
+  #paint{grid-column:1/-1}
+  #paint button{height:32px;padding:4px}
+  #start{width:100%;font-size:16px;gap:6%;grid-column:2;grid-row:2/4;height:100%}
+  #start svg{width:18px}
+  #vehicle{font-size:12px}
+  #demo{margin:0;height:34px}
+  .garage .icon{width:24px}
+}
+@media(max-width:375px){#carNo{display:none}}
+@media(max-height:440px) and (min-aspect-ratio:4/5){
+  #menu{bottom:3vh}
+  #demo{height:27px;margin:0 0 6px}
+  #start{height:37px}
+  .actions{width:clamp(200px,32vw,247px)}
+}
 #tracks button:after{content:'';position:absolute;top:3px;right:3px;width:8px;height:8px;background:var(--medal);border-radius:50%}
 #tracks button:last-child{font:750 clamp(11px,1vw,18px) system-ui;white-space:nowrap;gap:5%}
 #retry{border:1px solid #fffa;transform:skewX(-8deg)}
@@ -123,7 +158,7 @@ nav{gap:5px}.logo>div{font-size:22px}
 #fire>span{min-width:100px}
 #ammo{display:flex;gap:4px;margin-top:5px}
 #ammo i{height:7px;background:#06121dba;flex:1;transform:skewX(-11deg);box-shadow:0 0 0 1px #fffa}
-#ammo .lit{background:#ffac42;box-shadow:0 0 6px #ff782485}
+#ammo .lit{background:var(--beam);box-shadow:0 0 6px color-mix(in srgb,var(--beam) 50%,transparent)}
 #fire.loading .lit{background:#fff}
 #target,#damage,#hitText{pointer-events:none;position:fixed}
 #target{display:flex;flex-direction:column;align-items:center;transform:translate(-50%,-100%);font:bold italic 12px Arial;color:white;filter:drop-shadow(0 1px 3px #000)}
@@ -326,3 +361,30 @@ body:is([data-mode=replay],[data-mode=finish]) header{display:none}
 }
 @media(pointer:coarse){#skip kbd{display:none}}
 #loader small{max-width:85vw;color:#dae9fa;font-size:14px;letter-spacing:.04em}
+
+/* Keep the garage shot preview visible on small phones. */
+@media(max-width:710px) and (min-aspect-ratio:5/4){
+  .logo>div{font-size:clamp(16px,3vw,21px)}
+  .logo small{display:none}
+  #eventOptions{top:var(--v);width:auto}
+  #variants button{padding:0 8px;width:auto}
+  #difficulty>span{display:none}
+  #difficulty button{width:42px}
+  #neon{left:var(--h);top:calc(var(--v) + 35px);transform:skewX(-7deg);padding:5px 8px}
+  nav{gap:5px}
+  nav .icon{width:30px;height:30px}
+  .course .eyebrow{letter-spacing:.025em;gap:6px}
+  #statusRail{left:var(--h);transform:skewX(-6deg);top:calc(var(--v) + 43px)}
+  #message,body.pursued #message{top:calc(var(--v) + 72px);padding:4px 9px}
+  #touch button{width:11vw;min-width:44px;height:46px}
+}
+@media(max-width:375px){
+  .course .eyebrow{letter-spacing:0;gap:5px;white-space:nowrap}
+  .course .eyebrow i{width:14px}
+  #menu h1{font-size:30px;margin-bottom:7px}
+  #menu{gap:7px}
+}
+@media(max-width:600px),(max-height:530px){
+  #integrity>div:first-child{gap:3px}
+  #integrity b{white-space:nowrap;letter-spacing:0}
+}

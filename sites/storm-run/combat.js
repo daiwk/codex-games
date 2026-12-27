@@ -143,7 +143,7 @@ export function combat(g,field,fire,dt) {
       spent=true;
       if(!car.guard&&car.s<g.end){
         hurt(car,level.shot,'中弹');
-        car.speed*=.84;car.taken++;car.impact=.38;car.guard=2.35;
+        car.speed*=.84;car.taken++;car.impact=.38;car.impactOwner=shot.owner;car.guard=2.35;
         // An in-flight round can arrive after its shooter has crashed.
         const owner=g.car===shot.owner?g:g.opponents.find(o=>o.car===shot.owner);
         owner.hits++;owner.hitFlash=.58;

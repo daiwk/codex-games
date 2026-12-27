@@ -29,6 +29,21 @@ function exhaust(context, inlineSix) {
   return buffer;
 }
 
+// Band sweep (Hz), resonance, tail duration, low-end transient and optional
+// second crack. Each car uses the same noise source as the road and exhaust.
+const weapons = [
+  [2100,420,1.2,.15,315,0],   // GT
+  [4100,610,6,.19,395,.047],  // R
+  [5300,1950,3,.11,280,.024], // RS
+  [6200,235,2,.09,430,.068],  // X
+  [1150,3800,5,.19,265,.074], // Viper
+  [1420,150,.9,.31,220,0],    // Ember
+  [3600,120,13,.36,510,0],    // Nova
+  [620,2450,2,.29,335,.092],  // Tide
+  [5250,690,1.1,.12,345,.04], // Onyx
+  [2600,5900,6,.12,475,.079]  // Rose
+];
+
 export class Sound {
   unlock() {
     const Audio = globalThis.AudioContext || globalThis.webkitAudioContext;
@@ -56,6 +71,9 @@ export class Sound {
     compressor.knee.value = 7;
     compressor.ratio.value = 6;
     this.master.connect(lowCut).connect(compressor).connect(ctx.destination);
+    this.preview = ctx.createGain();
+    this.preview.gain.value = 0;
+    this.preview.connect(lowCut);
 
     this.noise = ctx.createBuffer(2, ctx.sampleRate * 4, ctx.sampleRate);
     for (let channel = 0; channel < 2; channel++) {
@@ -119,7 +137,7 @@ export class Sound {
     });
   }
 
-  voice(type, frequency, q, buffer = this.noise, delay = 0) {
+  voice(type, frequency, q, buffer = this.noise, delay = 0, bus = this.master) {
     const source = this.ctx.createBufferSource();
     source.buffer = buffer;
     source.loop = true;
@@ -129,13 +147,13 @@ export class Sound {
     filter.Q.value = q;
     const volume = this.ctx.createGain();
     volume.gain.value = 0;
-    source.connect(filter).connect(volume).connect(this.master);
+    source.connect(filter).connect(volume).connect(bus);
     source.start(this.ctx.currentTime + delay, Math.random() * buffer.duration);
     return { source, gain: volume.gain, hz: filter.frequency };
   }
 
-  burst(type, hz, q, level, attack, decay, delay = 0, endHz = 0) {
-    const { source, gain, hz: frequency } = this.voice(type, hz, q, this.noise, delay);
+  burst(type, hz, q, level, attack, decay, delay = 0, endHz = 0, bus = this.master) {
+    const { source, gain, hz: frequency } = this.voice(type, hz, q, this.noise, delay, bus);
     const start = this.ctx.currentTime + delay;
     if (endHz) {
       frequency.setValueAtTime(hz, start);
@@ -147,6 +165,21 @@ export class Sound {
     this.transients.add(source);
     source.onended = () => this.transients.delete(source);
     source.stop(start + attack + decay + .01);
+  }
+
+  shot(car, bus = this.master) {
+    const [start, end, q, decay, bass, echo] = weapons[car] ?? weapons[0];
+    const level = .44 + .08*Math.sqrt(q);
+    this.burst('bandpass', start, q, level, .002, decay, 0, end, bus);
+    this.burst('lowpass', bass, 3.1, .82, .005, .12 + decay*.5, 0, 108, bus);
+    if (echo) this.burst('bandpass', start*.84, q, level*.62, .002, decay*.72, echo, end, bus);
+  }
+
+  previewShot(car) {
+    if (!this.ctx) return;
+    // The engine mix stays muted in the garage, including on first unlock.
+    this.preview.gain.setValueAtTime(.52, this.ctx.currentTime);
+    this.shot(car, this.preview);
   }
 
   stopCues() {
@@ -166,7 +199,7 @@ export class Sound {
     const rivals = opponents.map(o => o.shotsFired);
     this.counters = {shotsFired, hits, taken, bonuses, bumps, elapsed, rivals,
       scans, burst, burstTime, escapes, driftScore:g.driftScore, stormHits:g.stormHits,
-      finale:g.finale?.kind, age:g.finale?.age||0};
+      incident:g.weather?.active?.id, finale:g.finale?.kind, age:g.finale?.age||0};
     if (!prev) return;
 
     // A slow frame can contain several physics steps. Play one fresh cue per
@@ -179,6 +212,19 @@ export class Sound {
     if (g.driftScore > (prev.driftScore||0)) {
       this.burst('bandpass', 1350, 1.8, .39, .015, .25, 0, 340);
       this.burst('lowpass', 330, 2, .86, .031, .27, .048, 78);
+    }
+    const incident = g.weather?.active;
+    if (incident && incident.id !== prev.incident && incident.age < incident.delay) {
+      if (incident.kind === 'rocks') {
+        // Splintering stone just before the boulders enter the lane.
+        for (const delay of [0,.09,.24]) {
+          this.burst('bandpass', 1850, 1.7, .39, .004, .21, delay, 490);
+          this.burst('lowpass', 370, 2.5, .85, .003, .27, delay, 120);
+        }
+      } else if (incident.kind === 'bolt') {
+        this.burst('bandpass', 970, 6, .41, .11, .39, 0, 4100);
+        this.burst('bandpass', 6200, .83, .14, .12, .6);
+      } else this.burst('lowpass', 170, 2.6, .77, .23, .86, 0, 810);
     }
     if (g.stormHits > (prev.stormHits||0)) {
       this.hit();
@@ -199,16 +245,20 @@ export class Sound {
       }
     }
     if (shotsFired > prev.shotsFired && ready('fire', .071)) {
-      this.burst('bandpass', 1950 + Math.random()*300, 1.2, .48, .002, .148, 0, 420);
-      this.burst('lowpass', 315, 3.1, .86, .005, .2, 0, 126);
+      this.shot(g.car);
     }
-    let nearest = 95;
+    let nearest = 95, shooter = 0;
     for (let i = 0; i < rivals.length; i++) {
-      if (rivals[i] > prev.rivals[i]) nearest = Math.min(nearest, Math.abs(opponents[i].s - g.s));
+      const gap = Math.abs(opponents[i].s - g.s);
+      if (rivals[i] > prev.rivals[i] && gap < nearest) {
+        nearest = gap;
+        shooter = opponents[i].car;
+      }
     }
     if (nearest < 95 && ready('rival', .14)) {
       const presence = 1 - nearest / 95;
-      this.burst('bandpass', 560 + presence*800, 1, .25*presence, .005, .19, 0, 320);
+      const [start, end, q, decay] = weapons[shooter] ?? weapons[0];
+      this.burst('bandpass', start*(.3 + presence*.42), Math.min(q,3), .25*presence, .005, decay, 0, end*.6);
     }
     if (hits > prev.hits && ready('hit', .083)) {
       this.burst('bandpass', 3250, 6, .32, .002, .105);
@@ -258,7 +308,13 @@ export class Sound {
     this.burst('bandpass', 480, 2, .41, .005, .34, .065);
   }
 
-  thunder() {
+  thunder(close = false) {
+    if (close && this.audible) {
+      this.lastThunder = this.ctx.currentTime;
+      this.burst('bandpass', 1700, .95, .75, .003, .33, 0, 170);
+      this.burst('lowpass', 320, 2.8, 1.15, .006, 1.48, .04, 88);
+      return;
+    }
     if (!this.audible || this.ctx.currentTime - this.lastThunder < 1.5) return;
     this.lastThunder = this.ctx.currentTime;
     // The lightning bolt lands about 400 m ahead.
@@ -271,6 +327,7 @@ export class Sound {
     if (!this.ctx) return;
     const {speed, throttle, brake, skid, boost, rain, storm, car, active, muted, rpm} = g;
     const now = this.ctx.currentTime;
+    if (muted && this.preview.gain.value) this.preview.gain.setValueAtTime(0, now);
     const audible = active && !muted && this.ctx.state === 'running';
     const restart = g.elapsed < this.counters?.elapsed;
     if (audible !== this.audible || restart) {
@@ -300,9 +357,10 @@ export class Sound {
     this.peakRpm = Math.max(rpm, this.peakRpm - .95 * (now - (this.lastUpdate ?? now)));
     this.lastUpdate = now;
     const torque = now - this.lastShift < .078 ? .38 : 1;
-    const inlineSix = car === 1 || car === 2;
+    const inlineSix = car === 1 || car === 2 || car === 4 || car === 7 || car === 9;
     const engine = this.engines[inlineSix ? 1 : 0];
-    const rate = (inlineSix ? .41 + rpm * 3.18 : .37 + rpm * 2.91) * [1,1.1,.96,1.14][car];
+    const pitch = [1,1.1,.96,1.14,1.04,.89,1.09,1.16,.93,1.21][car] ?? 1;
+    const rate = (inlineSix ? .41 + rpm * 3.18 : .37 + rpm * 2.91) * pitch;
     engine.source.playbackRate.setTargetAtTime(rate * idle, now, .045);
     mix(this.engines[inlineSix ? 0 : 1], 0);
     mix(engine, (.15 + .13 * load + .068 * rpm) * torque,

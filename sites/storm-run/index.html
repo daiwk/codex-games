@@ -61,15 +61,13 @@
 </div>
 </div>
 <div class="actions">
-<div id="paint" aria-label="选择车型">
-<button title="Storm GT" aria-label="橙色 Storm GT" style="--color:#ff5b21"></button>
-<button title="Storm R" aria-label="蓝色 Storm R" style="--color:#178fff"></button>
-<button title="Storm RS" aria-label="白色 Storm RS" style="--color:#f7f4ed"></button>
-<button title="Storm X" aria-label="黄色 Storm X" style="--color:#ffde1e"></button>
-</div>
+<div id="paint" role="group" aria-label="选择车型"></div>
 <div class="garage"><button class="icon reverse" id="prev" aria-label="上一辆"><svg><use href="#arrow"/></svg></button>
-<button id="vehicle" title="切换车辆 V"></button>
+<button id="vehicle" title="切换车辆 V"><span id="carName"></span><small id="carNo"></small></button>
 <button class="icon" id="next" aria-label="下一辆"><svg><use href="#arrow"/></svg></button></div>
+<button id="demo" aria-label="试射" title="试射 J">
+<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 1v6m0 10v6M1 12h6m10 0h6"/><circle cx="12" cy="12" r="1" fill="currentColor"/></svg>
+<span id="loadout"></span><b>试射</b><kbd>J</kbd></button>
 <button id="start" class="primary">开始竞速 <svg viewBox="0 0 29 20"><path d="M2 2l8 8-8 8m11-16 8 8-8 8" stroke-width="4"/></svg></button>
 </div>
 </main>
@@ -114,7 +112,7 @@
 <div class="eyebrow"><i></i> STORM RUN</div><h2 id="title"></h2>
 <div id="summary"></div>
 <div id="keys"><div><kbd>B</kbd>按住回望</div><div><kbd>F</kbd>全屏</div><div><kbd>K</kbd>爆发氮气</div><div><kbd>T</kbd>切换赛事</div><div><kbd>N</kbd>底盘灯</div><div><kbd>M</kbd>静音</div><div><kbd>J</kbd>按住连射</div><div><kbd>Q</kbd>切换难度</div><div><kbd>W S</kbd>油门 / 刹车</div><div><kbd>A D</kbd>左右转向</div><div><kbd>Shift</kbd>氮气加速</div><div><kbd>空格</kbd>手刹漂移</div><div><kbd>C</kbd>切换视角</div><div><kbd>H</kbd>隐藏仪表</div><div><kbd>R</kbd>重新比赛</div><div><kbd>Esc</kbd>暂停 / 返回</div><div><kbd>1 – 5</kbd>选择关卡</div><div><kbd>V</kbd>切换车辆</div></div>
-<div id="combatHelp"><b>蓝色箭头</b> 加速、补充氮气并维修车身　<em>黄黑条纹</em> 减速带<br>十车同场，瞄准框自动锁定前车。中弹、冲撞和风暴都会损伤车身。留意路面预警，低耐久时转向变差，归零翻车退赛。<br><b>漂移</b>　时速超过 54 km/h，转向时按住空格。反打方向稳定车身，滑行 12 米后松开可加速，连续漂移最高三倍积分。<br>追缉赛中跟车、漂移、超车或测速能蓄能，按 K 爆发。拉开 85 米甩脱警车，被紧跟且低于 45 km/h 持续 4 秒会被截停。</div>
+<div id="combatHelp"><b>蓝色箭头</b> 加速、补充氮气并维修车身　<em>黄黑条纹</em> 减速带<br>选车时按 J 试射，比赛中自动锁定前车。雷击、落石和风暴会随机出现，看到倒计时就变道或减速避险。中弹、撞击和天气都会损伤车身，低耐久时转向变差，归零翻车退赛。<br><b>漂移</b>　时速超过 54 km/h，转向时按住空格。反打方向稳定车身，滑行 12 米后松开可加速，连续漂移最高三倍积分。<br>追缉赛中跟车、漂移、超车或测速能蓄能，按 K 爆发。拉开 85 米甩脱警车，被紧跟且低于 45 km/h 持续 4 秒会被截停。</div>
 <div class="choices"><button class="primary" id="accept"></button><button id="retry" hidden>重试</button><button id="back">返回选车</button></div>
 </section>
 </div>

@@ -32,7 +32,7 @@ for(const [center,offset] of cells) {
 }
 
 function run(stage,car,strategy,difficulty=1) {
-  const g=grid(stage,car,difficulty), field=[g,...g.opponents], input=new Set();
+  const g=grid(stage,car,difficulty,false,3013+stage*169+difficulty), field=[g,...g.opponents], input=new Set();
   assert.equal(g.begin,stage===4?0:starts[stage]);
   assert.equal(g.end,stage===4?track.length:starts[stage]+track.stageLength);
   assert.equal(g.car,car);
@@ -115,7 +115,7 @@ function run(stage,car,strategy,difficulty=1) {
 const results=[];
 for(let level=0;level<3;level++)for(let stage=0;stage<=starts.length;stage++) {
   for(const [i,strategy] of ['steady','straight','launch','sprint'].entries())
-    results.push(run(stage,(stage+i)%4,strategy,level));
+    results.push(run(stage,(stage*4+i)%10,strategy,level));
 }
 console.table(results);
 // Fast rear impact, glancing impact and an AI-to-AI contact.

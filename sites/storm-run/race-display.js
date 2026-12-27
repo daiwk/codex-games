@@ -33,7 +33,7 @@ export function raceDisplay(g,camera){
   }
   if(g.hazard&&!g.lookBack&&g.lockTime===0){
     const h=g.hazard;
-    $('message').textContent=h.label+'  '+h.distance+' M　'+h.hint;
+    $('message').textContent=h.label+'  '+(h.live?'危险':Math.max(.1,h.seconds).toFixed(1)+' 秒')+'　'+(h.threat?h.hint:'保持车道');
     $('message').dataset.tone=h.threat?'warn':'good';
   }
 

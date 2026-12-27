@@ -10,7 +10,7 @@ RPG 的构建说明见 [长坂行目录](sites/changban-rpg/README.md)，新增�
 
 坦克战役和本地启动说明见 [二战：装甲战线](sites/ww2-tank/README.md)。
 
-**[风暴越境 · Storm Run](sites/storm-run/README.md)** 支持十车同场竞速。漂移出弯可以加速，避开雷击、飞石和风暴，驶过蓝色加速板维修受损车身。按 `T` 切换追缉赛与对抗赛，可选三档难度。按 `J` 射击，按 `K` 爆发，突破路障、甩开警车，测速集星解锁底盘灯。可单独挑战雪岭、红岩沙漠、龙卷风和雷雨峡谷四关，每关 5.4 公里，也可连跑 21.6 公里全程赛。双击 `play-storm.command`（macOS）或 `play-storm.bat`（Windows），也可以运行 `python3 play.py --game storm`。四款可编辑的跑车工程在 [models](sites/storm-run/models/)。
+**[风暴越境 · Storm Run](sites/storm-run/README.md)** 十款跑车任选一辆，选车时按 `J` 试射专属弹道。十车同场竞速，漂移出弯可以加速，按倒计时避开随机雷击、落石和风暴，驶过蓝色加速板维修受损车身。按 `T` 切换追缉赛与对抗赛，可选三档难度。按 `J` 射击，按 `K` 爆发，突破路障、甩开警车，测速集星解锁底盘灯。可单独挑战雪岭、红岩沙漠、龙卷风和雷雨峡谷四关，每关 5.4 公里，也可连跑 21.6 公里全程赛。双击 `play-storm.command`（macOS）或 `play-storm.bat`（Windows），也可以运行 `python3 play.py --game storm`。十款可编辑的跑车工程在 [models](sites/storm-run/models/)。
 
 **[星轨突袭 · Orbit Strike](sites/orbit-strike/README.md)** 是独立的 3D 太空作战游戏。在九架战机中选一架，迎战近地轨道、火星碎石带和星环防卫区的舰队。按 `G` 进入战机库，`WASD` 移动，`J` 开火，`K` 发射导弹，`L` 释放聚能光束、蜂群齐射或雷霆风暴。双击 `play-orbit.command`（macOS）或 `play-orbit.bat`（Windows），也可以运行 `python3 play.py --game orbit`。
 
@@ -62,7 +62,7 @@ python3 play.py --game rpg --check # 检查 RPG 资源完整性
 play.py / play.command / play.bat   本地启动入口
 play-rpg.command / play-rpg.bat     RPG 本地启动入口
 play-storm.command / play-storm.bat 风暴越境本地启动入口
-sites/storm-run/                   风暴越境网页游戏、四款 Blender 工程与测试
+sites/storm-run/                   风暴越境网页游戏、十款 Blender 工程与测试
 play-orbit.command / play-orbit.bat 星轨突袭本地启动入口
 sites/orbit-strike/                星轨突袭网页游戏、源码、素材与测试
 sites/changban-rpg/                独立 RPG 网页、输出、构建工具及 Tripo 提示词

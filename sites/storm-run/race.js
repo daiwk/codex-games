@@ -1,7 +1,7 @@
 import {track, starts, clamp, mix} from './track.js';
 import {conditions, wind} from './weather.js';
 import {driftStep} from './drift.js';
-import {stormStep,evadeStorm} from './storm.js';
+import {stormState,stormStep,evadeStorm} from './storm.js';
 import {chaseState,pursuitStep,evade,activateBurst} from './pursuit.js';
 import {levels,equipment,timers,combat,padsFor,crossPads,racingLine,hurt,repair} from './combat.js';
 
@@ -20,15 +20,15 @@ const drivers=[
 // The last 40 HP progressively affect steering, tyre grip and engine power.
 const wear=car=>clamp(1-car.hp/40);
 
-export function grid(stage,car=0,difficulty=1,pursuit=false) {
+export function grid(stage,car=0,difficulty=1,pursuit=false,seed) {
   const s=starts[stage]??0;
   const end=stage===4?track.length:s+track.stageLength;
   const nextService=s+track.stageLength;
-  return {mode:'menu',stage,car,difficulty,...chaseState(stage,difficulty,pursuit),shots:[],pads:padsFor(stage),...equipment(),nextService,begin:s,end,s,x:0,side:0,speed:0,steer:0,gear:1,rpm:.15,
+  return {mode:'menu',stage,car,difficulty,weather:stormState(seed),hazard:null,stormDodges:0,stormHits:0,...chaseState(stage,difficulty,pursuit),shots:[],pads:padsFor(stage),...equipment(),nextService,begin:s,end,s,x:0,side:0,speed:0,steer:0,gear:1,rpm:.15,
     time:0,elapsed:0,damage:0,peak:0,boost:false,charge:1,empty:false,skid:0,
     throttle:false,brake:false,rank:drivers.length+1,gust:0, ...conditions(s),
     opponents:drivers.map(({gap,lane},i)=>({
-      ...equipment(),nextService,gateIndex:0,think:1.55+i*.44,car:(car+i+1)%(drivers.length+1),s:s+gap,x:lane,speed:0,side:0,brake:false,boost:false,charge:1
+      ...equipment(),stormDodges:0,stormHits:0,nextService,gateIndex:0,think:1.55+i*.44,car:(car+i+1)%(drivers.length+1),s:s+gap,x:lane,speed:0,side:0,brake:false,boost:false,charge:1
     }))};
 }
 function bump(car,g,closing,wall,hit) {

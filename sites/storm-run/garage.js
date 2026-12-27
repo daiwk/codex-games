@@ -1,3 +1,4 @@
+import {fleet} from './fleet.js';
 import * as T from 'three';
 import {GLTFLoader} from './vendor/GLTFLoader.js';
 import {track,clamp,generator} from './track.js';
@@ -43,17 +44,7 @@ function finish(material,sky,wear,scratches) {
   };
 }
 
-const liveries=[
-  {model:0},{model:1},{model:2},{model:3},
-  {model:1,Paint:0x00bd82,Accent:0x096641,Porcelain:0xeaff99},
-  {model:2,Paint:0xbb153a,Flame:0xffbb35,Black:0x250c1b},
-  {model:3,Paint:0x8c38ef,Gold:0xddd9ff},
-  {model:1,Paint:0x00c6f2,Accent:0xff480c,Porcelain:0x14223f},
-  {model:2,Paint:0x30353d,Flame:0xc4ff27,Gold:0x96f642},
-  {model:3,Paint:0xf65292,Gold:0xffffff}
-];
-
-function vehicle(scene,root,livery,shadow,glow,sky,scratches) {
+function vehicle(scene,root,shadow,glow,sky,scratches) {
   const jets=[],wheels=[],brakes=new Set(),body=new T.Group(),frame=new T.Group(),lights=[];
   const wear={value:0},materials=new Map();
   root.traverse(n=>{
@@ -63,10 +54,6 @@ function vehicle(scene,root,livery,shadow,glow,sky,scratches) {
     const wheel=wheels.includes(n.parent),name=n.material.name,key=name+(wheel?'_axle':'');
     if(!materials.has(key)){
       const mat=n.material.clone();
-      if(livery[name]!==undefined){
-        mat.color.setHex(livery[name]);
-        if(name==='Paint')mat.emissive.copy(mat.color).multiplyScalar(.115);
-      }
       if(name==='Brake')brakes.add(mat);
       finish(mat,sky,wheel?null:wear,scratches);
       materials.set(key,mat);
@@ -166,9 +153,9 @@ function spray(scene,texture) {
 export async function garage(scene,maps) {
   const loader=new GLTFLoader(),shadow=gradient(true),glow=gradient(false);
   const sky={value:null};
-  const originals=await Promise.all(['car','r','rs','x'].map(n=>loader.loadAsync('./assets/'+n+'.glb')));
+  const originals=await Promise.all(fleet.map(({model})=>loader.loadAsync('./assets/'+model+'.glb')));
   const scratches=scuffs();
-  const cars=liveries.map(livery=>vehicle(scene,originals[livery.model].scene.clone(),livery,shadow,glow,sky,scratches));
+  const cars=originals.map(({scene:root})=>vehicle(scene,root,shadow,glow,sky,scratches));
   const tex=await maps,particles=spray(scene,glow),tracks=tyreMarks(scene),damage=aftermath(scene,glow);
   const under=new T.Mesh(new T.PlaneGeometry(5.25,7.4),new T.MeshBasicMaterial({
     map:glow,depthWrite:false,transparent:true,blending:T.AdditiveBlending,side:T.DoubleSide

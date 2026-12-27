@@ -1,3 +1,4 @@
+import {fleet} from './fleet.js';
 import {raceDisplay,showFinale,animateCaption} from './race-display.js';
 import {beginFinale,stepFinale,pose,finaleCamera,finishEffects} from './finale.js';
 import {makeRearview} from './rearview.js';
@@ -19,8 +20,14 @@ import {Sound} from './audio.js';
 const $=id=>document.getElementById(id);
 const sound=new Sound(), input=new Set();
 const params=new URLSearchParams(location.search);
-const cars=['STORM GT','STORM R','STORM RS','STORM X'];
-const ids=['gt','r','rs','x'];
+const cars=fleet.map(c=>'STORM '+c.id.toUpperCase());
+for(const [i,car] of fleet.entries()){
+  const option=document.createElement('button');
+  option.title=cars[i]+' · '+car.weapon;
+  option.setAttribute('aria-label',option.title);
+  option.style.setProperty('--color',car.paint);
+  $('paint').append(option);
+}
 let selected=params.get('difficulty');
 try {selected??=localStorage.getItem('storm-run:difficulty');} catch {}
 const readPref=(key,otherwise)=>{try{return localStorage.getItem('storm-run:'+key)??otherwise;}catch{return otherwise;}};
@@ -43,7 +50,8 @@ function changeLamp(){
   prefer('neon',neon);lampLabel();
 }
 const difficulty=levels.findIndex(l=>l.id===selected);
-let g=grid(clamp((parseInt(params.get('stage'))||1)-1,0,4),Math.max(0,ids.indexOf(params.get('car'))),difficulty<0?1:difficulty,pursuit);
+const initialCar=params.get('car')??readPref('car','gt');
+let g=grid(clamp((parseInt(params.get('stage'))||1)-1,0,4),Math.max(0,fleet.findIndex(c=>c.id===initialCar)),difficulty<0?1:difficulty,pursuit);
 let muted=false, lens=0, clean=false, ready=false;
 const modes=['追尾','远景','车头'];
 const vehicle=()=>cars[g.car];
@@ -117,7 +125,12 @@ function showMode() {
     const pb=read(bestKey());
     $('record').textContent=Number.isFinite(pb)?'最佳 '+timeText(pb):'十车竞速 · 前三通关';
     $('name').textContent=titles[g.stage];$('total').textContent=km(remaining());
-    $('vehicle').textContent=vehicle();
+    const car=fleet[g.car];
+    $('carName').textContent=vehicle();
+    $('carNo').textContent=String(g.car+1).padStart(2,'0')+' / '+fleet.length;
+    $('loadout').textContent=car.weapon;
+    $('demo').setAttribute('aria-label','试射'+car.weapon);
+    document.body.style.setProperty('--beam',car.beam);
     document.querySelectorAll('#difficulty button').forEach((b,i)=>b.setAttribute('aria-pressed',String(i===g.difficulty)));
     [...$('paint').children].forEach((b,i)=>b.setAttribute('aria-pressed',String(i===g.car)));
     [...$('tracks').children].forEach((b,i)=>{
@@ -137,6 +150,7 @@ function switchEvent(chase){
   menu(g.stage,g.car,g.difficulty,chase);
 }
 function menu(stage=g.stage,car=g.car,level=g.difficulty,chase=g.pursuit){
+  if(car!==g.car)prefer('car',fleet[car].id);
   clean=false;input.clear();g=grid(stage,car,level,chase);showMode();
 }
 function start() {
@@ -158,6 +172,20 @@ function accept(){
   else start();
 }
 function changeCar(delta=1){if(g.mode==='menu')menu(g.stage,(g.car+delta+cars.length)%cars.length);}
+// A slow-motion preview uses the race renderer without spending ammunition
+// or advancing any race timers. Changing car or starting clears it immediately.
+function demo(){
+  if(g.mode!=='menu')return;
+  g.preview=g.time;
+  if(!muted)sound.previewShot(g.car);
+}
+function shotView(frame){
+  if(frame.mode!=='menu'||frame.preview==null)return frame;
+  const age=(frame.time-frame.preview)*.17;
+  if(age>.37){delete frame.preview;return frame;}
+  const shot={owner:frame.car,s:frame.s+2.25+145*age,x:0,vx:0,life:1.48-age};
+  return {...frame,mode:'preview',opponents:[],shots:[shot],muzzle:Math.max(0,.16-age)};
+}
 function fullscreen(){
   if(document.fullscreenElement)document.exitFullscreen();
   else document.documentElement.requestFullscreen?.().catch(()=>{});
@@ -168,7 +196,7 @@ function mute(){
 function nextLens(){lens=(lens+1)%modes.length;}
 function listen() {
   [...$('variants').children].forEach((b,i)=>b.onclick=()=>{switchEvent(i===0);b.blur();});
-  for(const [id,fn] of Object.entries({skip:skipFinale,neon:changeLamp,controls:()=>{g.mode='help';showMode();},pauseBtn:pause,
+  for(const [id,fn] of Object.entries({demo,skip:skipFinale,neon:changeLamp,controls:()=>{g.mode='help';showMode();},pauseBtn:pause,
     sound:mute,full:fullscreen,vehicle:changeCar,prev:()=>changeCar(-1),next:changeCar,start,accept,retry:start,back:()=>menu(),cameraBtn:nextLens})){
     $(id).onclick=()=>{fn();$(id).blur();};
   }
@@ -202,7 +230,8 @@ function listen() {
       if(key==='KeyT')return switchEvent(!g.pursuit);
       if(key==='KeyN')return changeLamp();
       if(key==='KeyQ')return selectDifficulty((g.difficulty+1)%levels.length);
-      if(key==='KeyV')return changeCar();
+      if(key==='KeyV')return changeCar(e.shiftKey?-1:1);
+      if(key==='KeyJ')return demo();
       if(/^Digit[1-5]$/.test(key))return menu(+key.slice(-1)-1);
       if(key==='ArrowLeft'||key==='ArrowRight')return menu((g.stage+(key==='ArrowRight'?1:4))%5);
       if(controls[key]==='gas'||key==='Space')start();
@@ -294,7 +323,7 @@ function placeCamera(cam,dt) {
     const radius=7.40*Math.max(1,1.45/Math.max(1.1,cam.aspect),.91/cam.aspect);
     cam.position.copy(pt).addScaledVector(ahead,-radius*Math.cos(orbit)).addScaledVector(right,-radius*Math.sin(orbit));
     cam.position.y+=1.68;
-    target.y+=portrait?.53:.94;
+    target.y+=portrait?(innerHeight<640?.12:.46):innerHeight<520?.43:.7;
     target.addScaledVector(right,portrait?0:-.68);
     fov=portrait?51:43;
   }else if(g.lookBack){
@@ -394,8 +423,9 @@ async function init() {
     vehicles(frame,!g.finale&&(g.lookBack||lens===2&&!['menu','help'].includes(g.mode)));
     fx.uRear.value=frame.s-2.24;fx.uBrake.value=Number(frame.brake);
     fx.uWheel.value=.75;fx.uX.value=g.x;
-    confetti(frame);pads(frame);effects(frame,camera);patrol(frame,camera);checkpoints(frame,camera);
-    if(weather(frame,camera))sound.thunder();
+    confetti(frame);pads(frame);effects(shotView(frame),camera);patrol(frame,camera);checkpoints(frame,camera);
+    const thunder=weather(frame,camera);
+    if(thunder)sound.thunder(thunder==='close');
     if(g.lookBack)scene.fog.density=Math.max(.008,scene.fog.density);
     if(g.rain>.01)wetRoad(renderer,scene,camera,mirror,rt,fx,world.road);
     renderer.render(scene,camera);
@@ -425,7 +455,7 @@ async function init() {
   }
   window.advanceTime=ms=>{tick(Math.max(0,ms)/1000);last=performance.now();};
   window.render_game_to_text=()=>JSON.stringify({
-    mode:g.mode,vehicle:vehicle(),stage:g.stage+1,region:titles[Math.min(3,Math.floor(Math.min(g.s,g.end-.001)/track.stageLength))],
+    mode:g.mode,vehicle:vehicle(),car:g.car,weapon:fleet[g.car].weapon,preview:g.mode==='menu'&&g.preview!=null,stage:g.stage+1,region:titles[Math.min(3,Math.floor(Math.min(g.s,g.end-.001)/track.stageLength))],
     coordinates:'s = distance in m along road, x = m right of centre line, road edges at ±6',
     begin:g.begin,finish:g.end,passed:g.mode==='finish'&&!g.busted&&!g.wrecked&&g.rank<=3,s:g.s,x:g.x,speedKph:g.speed*3.6,gear:g.gear,rank:g.rank,elapsed:g.elapsed,
     hp:g.hp,harm:g.harm,hurt:g.hurt,repairs:g.repairs,wrecked:g.wrecked,wreckTime:g.wreckTime,finale:g.finale,

@@ -1,52 +1,86 @@
-import {clamp,starts} from './track.js';
+import {clamp,track,generator} from './track.js';
 import {hurt} from './combat.js';
 
-// A hazard occupies one side of the road. The same footprint drives the
-// warning, the visual effects, driver decisions and the single damage pulse.
+// One short-lived incident shared by the whole grid. The warning fixes its
+// position and time. Changing lanes or braking cannot drag it with the player.
 const types={
-  bolt:{label:'雷击区',reason:'雷击',radius:2.65,damage:14,drag:.8,push:2.4},
-  vortex:{label:'风暴',reason:'卷入风暴',radius:2.88,damage:11,drag:.86,push:6.2},
-  rocks:{label:'飞石',reason:'飞石',radius:2.48,damage:9,drag:.9,push:3.3}
+  bolt:{label:'雷击',reason:'雷击',radius:2.65,damage:14,drag:.8,push:2.4,duration:.72},
+  vortex:{label:'风暴',reason:'卷入风暴',radius:2.88,damage:11,drag:.86,push:6.2,duration:1.35},
+  rocks:{label:'落石',reason:'落石',radius:2.48,damage:9,drag:.9,push:3.3,duration:1.12}
 };
-const patterns=[
-  [[555,3.25,'rocks'],[1280,-1.75,'bolt'],[2270,3.34,'rocks'],[3025,-3.35,'rocks'],[3515,1.85,'bolt'],[4510,-3.22,'rocks']],
-  [[555,-1.7,'vortex'],[1270,3.32,'rocks'],[1765,-3.28,'vortex'],[2260,1.74,'vortex'],[3020,-3.23,'rocks'],[4005,3.32,'vortex'],[4990,-3.2,'bolt']],
-  [[555,-3.25,'bolt'],[1270,3.3,'vortex'],[1765,-1.8,'vortex'],[2265,3.26,'bolt'],[3010,-3.22,'vortex'],[3510,1.84,'bolt'],[4005,3.22,'vortex'],[5005,-3.28,'vortex']],
-  [[555,1.75,'bolt'],[1275,-3.25,'bolt'],[1765,3.25,'rocks'],[2270,-1.8,'bolt'],[3025,3.25,'vortex'],[3500,-3.2,'bolt'],[4010,-1.86,'bolt'],[4510,3.24,'vortex'],[5005,-3.25,'bolt']]
-];
-const routes=patterns.map((cells,i)=>cells.map(([s,x,kind])=>({
-  s:s+starts[i],x,kind,...types[kind],hint:x>0?'← 靠左':'靠右 →'
-})));
-const tour=routes.flat();
-export const hazardsFor=stage=>stage===4?tour:routes[stage];
+// Cumulative rockfall / lightning weights. The remaining chance is a vortex.
+const climates=[[.70,.96],[.43,.57],[.12,.4],[.19,.9]];
+export function stormState(seed=Math.floor(Math.random()*4294967296)) {
+  const random=generator(seed);
+  return {seed:seed>>>0,count:0,next:5+random()*5,cursor:Math.floor(random()*4294967296),minS:0,active:null};
+}
+
+function summon(g,w) {
+  // Advance one continuous stream per race, even on rejected placements.
+  // A numeric cursor keeps pause snapshots serializable.
+  const random=generator(w.cursor);
+  const sector=Math.floor(g.s/track.stageLength);
+  const delay=1.28-g.difficulty*.21+random()*.26;
+  const s=g.s+Math.max(38,g.speed*(delay+.22)+3);
+  const u=s-sector*track.stageLength;
+  // Retry later instead of snapping a strike to the edge of a fixed feature.
+  if(u<255||u>track.stageLength-185||
+      g.gates.some(p=>Math.abs(p.s-s)<(p.kind==='block'?195:90))||
+      g.pads.some(p=>Math.abs(p.s-s)<55)) {
+    w.next=g.elapsed+.37+random()*1.12;
+    w.cursor=Math.floor(random()*4294967296);
+    return;
+  }
+  const [rock,bolt]=climates[sector],roll=random();
+  const kind=roll<rock?'rocks':roll<bolt?'bolt':'vortex';
+  const x=(random()<.5?-1:1)*(1.18+random()*2.75);
+  w.active={id:++w.count,kind,...types[kind],x,s,hint:x>0?'← 靠左':'靠右 →',
+    born:g.elapsed,delay,age:0,variation:random(),resolved:0};
+  w.next=g.elapsed+4.9+(3-sector)*.85+random()*6.6;
+  w.minS=s+225;
+  w.cursor=Math.floor(random()*4294967296);
+}
 
 export function evadeStorm(bot,g,i,line,blocked) {
-  const h=hazardsFor(g.stage)[bot.stormIndex??0];
-  if(!h||h.s-bot.s>95+g.difficulty*12||Math.abs(line-h.x)>h.radius+.4)return line;
-  if((i*7+h.s)%10>3+2.5*g.difficulty)return line;
+  const h=g.weather.active;
+  if(!h||h.resolved&(1<<bot.car)||h.s<bot.s||h.s-bot.s>95+g.difficulty*12||
+     Math.abs(line-h.x)>h.radius+.4)return line;
+  if((i*7+Math.floor(h.s))%10>3+2.5*g.difficulty)return line;
   const safe=-Math.sign(h.x)*3.3;
   if(!blocked(safe))return safe;
   return Math.abs(h.x)>h.radius+.2&&!blocked(0)?0:line;
 }
 
 export function stormStep(g,field,dt) {
-  const route=hazardsFor(g.stage);
+  const w=g.weather;
+  if(!w.active&&g.speed>21&&g.s>=w.minS&&g.elapsed>=w.next)summon(g,w);
+  const h=w.active;
+  if(!h)return;
+  h.age=g.elapsed-h.born;
+  const live=h.age>=h.delay, expired=h.age>=h.delay+h.duration;
+  if(expired) {
+    if(!(h.resolved&(1<<g.car)))g.stormDodges++;
+    w.active=g.hazard=null;
+    return;
+  }
   for(const car of field) {
-    if(car.wrecked||car.s>=g.end)continue;
-    car.stormIndex??=0;
-    car.stormHits??=0;
-    car.stormDodges??=0;
-    while(route[car.stormIndex]?.s<car.s-3)car.stormIndex++;
-    const h=route[car.stormIndex];
-    if(!h)continue;
+    const bit=1<<car.car;
+    if(car.wrecked||car.s>=g.end||h.resolved&bit)continue;
     const gap=h.s-car.s, dx=car.x-h.x;
-    if(gap>1.4) {
-      // A short gust tugs at the wheels on the edge of a funnel.
+    if(gap>3.2) {
       if(h.kind==='vortex'&&gap<55&&Math.abs(dx)<4)
         car.side-=dx*(1-gap/55)*clamp(car.speed/18)*dt*2;
       continue;
     }
-    car.stormIndex++;
+    // A burst can clear the impact before it lands. A driver who brakes
+    // outside its footprint can wait it out. Both use the same timer as VFX.
+    if(gap< -3.2) {
+      h.resolved|=bit;
+      if(gap> -5)car.stormDodges++;
+      continue;
+    }
+    if(!live)continue;
+    h.resolved|=bit;
     if(Math.abs(dx)>h.radius) {
       car.stormDodges++;
       continue;
@@ -62,13 +96,13 @@ export function stormStep(g,field,dt) {
     }
     hurt(car,Math.round(h.damage*[.8,1,1.12][g.difficulty]),h.reason);
   }
-  const next=route[g.stormIndex??0];
-  if(!g.wrecked&&next&&next.s-g.s<=185) {
-    if(g.hazard?.s!==next.s){
-      const {label,hint,kind,s,x,radius}=next;
-      g.hazard={label,hint,kind,s,x,radius};
-    }
-    g.hazard.distance=Math.max(0,Math.round(next.s-g.s));
-    g.hazard.threat=Math.abs(g.x-next.x)<=next.radius;
-  } else g.hazard=null;
+  if(h.resolved&(1<<g.car)){g.hazard=null;return;}
+  if(!g.hazard) {
+    const {label,hint,kind,s,x,radius}=h;
+    g.hazard={label,hint,kind,s,x,radius};
+  }
+  g.hazard.distance=Math.max(0,Math.round(h.s-g.s));
+  g.hazard.threat=Math.abs(g.x-h.x)<=h.radius;
+  g.hazard.seconds=Math.max(0,h.delay-h.age);
+  g.hazard.live=live;
 }
