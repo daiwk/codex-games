@@ -15,6 +15,7 @@ import webbrowser
 ROOT = Path(__file__).resolve().parent
 DIST = ROOT / "sites" / "wenfeng-web" / "dist"
 STORM = ROOT / "sites" / "storm-run"
+ORBIT = ROOT / "sites" / "orbit-strike"
 
 
 class GameHandler(SimpleHTTPRequestHandler):
@@ -47,14 +48,15 @@ class GameHandler(SimpleHTTPRequestHandler):
 
 
 def verify_assets(full=False):
-    if DIST == STORM:
+    if DIST in (STORM, ORBIT):
+        title = "Storm Run" if DIST == STORM else "Orbit Strike"
         manifest = json.loads((DIST / "manifest.json").read_text(encoding="utf-8"))
         for name, spec in manifest.items():
             file = DIST / name
             if not file.is_file() or file.stat().st_size != spec["bytes"]:
-                raise ValueError("Missing or incomplete Storm Run file: " + name)
+                raise ValueError(f"Missing or incomplete {title} file: {name}")
             if full and hashlib.sha256(file.read_bytes()).hexdigest() != spec["sha256"]:
-                raise ValueError("Storm Run checksum mismatch: " + name)
+                raise ValueError(f"{title} checksum mismatch: {name}")
         return
     for name in ("index.html", "index.js", "web-app.js", "web.css", "assets-manifest.json"):
         if not (DIST / name).is_file():
@@ -88,7 +90,9 @@ def verify_assets(full=False):
 def main():
     global DIST
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--game", choices=("duel", "rpg", "storm"), default="duel", help="duel: Wenfeng 1v1 (default), rpg: Changban RPG, storm: Storm Run")
+    titles = {"duel": "Wenfeng - Duel of Blades", "rpg": "Changban - Zhao Yun RPG",
+              "storm": "Storm Run", "orbit": "Orbit Strike"}
+    parser.add_argument("--game", choices=titles, default="duel", help="Game to start (default: duel)")
     parser.add_argument("--port", type=int, help="Local port (default: 8000, or a free port if busy; 0 picks a free port)")
     parser.add_argument("--no-browser", action="store_true", help="Print the URL without opening a browser")
     parser.add_argument("--check", action="store_true", help="Verify the selected game's assets and exit")
@@ -96,6 +100,8 @@ def main():
     DIST = ROOT / "sites" / ("changban-rpg" if args.game == "rpg" else "wenfeng-web") / "dist"
     if args.game == "storm":
         DIST = STORM
+    elif args.game == "orbit":
+        DIST = ORBIT
     if args.port is not None and not 0 <= args.port <= 65535:
         parser.error("--port must be between 0 and 65535")
     try:
@@ -117,7 +123,6 @@ def main():
 
     with server:
         url = "http://127.0.0.1:" + str(server.server_port) + "/"
-        titles = {"duel": "Wenfeng - Duel of Blades", "rpg": "Changban - Zhao Yun RPG", "storm": "Storm Run"}
         print(titles[args.game], flush=True)
         print("Open: " + url, flush=True)
         print("Press Ctrl+C to stop the local server.", flush=True)

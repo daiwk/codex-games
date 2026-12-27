@@ -1,0 +1,110 @@
+{
+  "arsenal.js": {
+    "bytes": 1821,
+    "sha256": "40cec4f565743fbf0a18f6fd3331b4616631385902e8ae2f62bd5ae4e78e62ee"
+  },
+  "assets/earth.webp": {
+    "bytes": 353866,
+    "sha256": "a89cba96ec65b04176068bb52bcf1ab9c9a60d539924002f2cbc850a8fdd033b"
+  },
+  "assets/fleet.webp": {
+    "bytes": 175124,
+    "sha256": "e54e78980137f51d3c39731c6ef2a5862878286200053bfed23a724883f09580"
+  },
+  "assets/mars.webp": {
+    "bytes": 358036,
+    "sha256": "f36ef305ac453205bcfd8347231e5a04e70f7850e68a9c607be462fbc3571ec4"
+  },
+  "assets/rings.webp": {
+    "bytes": 335028,
+    "sha256": "778569c8b5212f97dd6ecbbf187c06e901efa35fbba1e3c7999ab75960aa687b"
+  },
+  "assets/rocks-block-arm.webp": {
+    "bytes": 21182,
+    "sha256": "af51be8d15f4820052a7c45435beb0f9338c64f58c8e33f0fad82bb40216462c"
+  },
+  "assets/rocks-block-diff.webp": {
+    "bytes": 299832,
+    "sha256": "3a1933bf6c69b6a43ae307a38a4b639fd68cdfd4f5a9b1be81820eca9ecd6338"
+  },
+  "assets/rocks-block-nor_gl.webp": {
+    "bytes": 328948,
+    "sha256": "449cc2a6c36ef2710138e8021d3b0bfc2891f1c3c5c2555808aecb352436842b"
+  },
+  "assets/rocks-outcrop.glb": {
+    "bytes": 288020,
+    "sha256": "5aa5b6b1a72f3555dee3b28235cd22b16fd5a7b8e6243714b777a5eeab546c71"
+  },
+  "audio.js": {
+    "bytes": 12168,
+    "sha256": "6bdddc4b74075e8ac3f67eb1b846992dd29db5ebef43b3753970691888807674"
+  },
+  "blasts.js": {
+    "bytes": 13902,
+    "sha256": "a53fb64278ae0c03f4456ee2171efefc973215d6d5ae0966ee5c7eadead59f00"
+  },
+  "effects.js": {
+    "bytes": 4924,
+    "sha256": "b9eac7f630dd7ba4856cee94186df1d7086db3ba2a131b59a483c31789041be1"
+  },
+  "fighter.js": {
+    "bytes": 42969,
+    "sha256": "7f8c2765e3e93488d4230941221f611e2792a9806dc86d3b7c19bd699e2849af"
+  },
+  "fleet.js": {
+    "bytes": 17356,
+    "sha256": "5e7413da83691af36c970ad7ee6f3766a9198dc7522a755204124a98125432ac"
+  },
+  "hud.js": {
+    "bytes": 4982,
+    "sha256": "dac07fb3a77925a73adadcb9886ad180219461442ec8e72d047b5dd45bf54365"
+  },
+  "index.html": {
+    "bytes": 9146,
+    "sha256": "9f451371726d2930f97a0b46dee47d2d675420c05edf15e6c526066333782f29"
+  },
+  "main.js": {
+    "bytes": 14281,
+    "sha256": "879aab8e56a6878e1a90757eb47b9d2caa29f9751585eab53df6e31bd8642bf6"
+  },
+  "ordnance.js": {
+    "bytes": 11546,
+    "sha256": "3d824735dfe395a937c4e606a10529ae6fad81bde43bc2493e1e50143eeb2fda"
+  },
+  "sim.js": {
+    "bytes": 19852,
+    "sha256": "7c25db6c147da15379b5e0b48608c2fa33b27561517337163b9343d1d4a047c7"
+  },
+  "space.js": {
+    "bytes": 10997,
+    "sha256": "1b931dda72bfc0c539e723531fa587cfea4d9665868e92e5b836dc0120170587"
+  },
+  "style.css": {
+    "bytes": 21677,
+    "sha256": "0f6609138b539ffd28d6cd29330d7076092cae3c7712bc7a3f1b4bc9a8683f72"
+  },
+  "vendor/BufferGeometryUtils.js": {
+    "bytes": 37621,
+    "sha256": "5c552223a9309883743b80538d6e9cdb45e3227f30d3ec56fb2c39b46e78d595"
+  },
+  "vendor/GLTFLoader.js": {
+    "bytes": 114945,
+    "sha256": "ad534a8e1545d8a4a55e4c400e22e69411a68dbcac1a8013026e56ee8ef4475d"
+  },
+  "vendor/SkeletonUtils.js": {
+    "bytes": 11535,
+    "sha256": "b1632a703206c3d830de9fcbe515696770d04b71a15ee6b50afa6d2c3298c86f"
+  },
+  "vendor/three-LICENSE.txt": {
+    "bytes": 1081,
+    "sha256": "8b378ebe60e2fe500158cb0ac71cb5e8b7d92953c2abcc63a0eb90499653b5bc"
+  },
+  "vendor/three.core.min.js": {
+    "bytes": 385386,
+    "sha256": "05b2609338c76cd65daf74f3ac515bc9a5045e1b3b33edc07d8c9bd55250fa90"
+  },
+  "vendor/three.module.min.js": {
+    "bytes": 365552,
+    "sha256": "86bcee248b64f44bcfc23c331ae74619061957d59cab040171dcb6fb5900beb6"
+  }
+}

@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#040a12">
+<title>星轨突袭 · ORBIT STRIKE</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
+</head>
+<body data-mode="loading">
+<canvas id="view" aria-label="星轨突袭 3D 太空作战"></canvas>
+<svg class="defs" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><defs>
+<symbol id="mark" viewBox="0 0 76 64">
+ <path fill="currentColor" d="M11 55 44 1l13 40-16-13zm29-23 20 13 4 14-25-15-19 10z"/>
+ <path fill="var(--fire)" d="M29 21C-6 41-2 55 43 36c13-6 24-14 26-18 2-3-3-4-13-2 23-7 24 2 2 16C7 63-22 50 29 21Z"/>
+</symbol>
+<symbol id="word" viewBox="0 0 307 32" fill-rule="evenodd">
+ <path fill="currentColor" d="M0 8L7 1H28L35 8V24L28 31H7L0 24ZM9 10V22L11 24H24L26 22V10L24 8H11ZM39 1H67L73 7V16L67 21L75 31H64L56 21H48V31H39ZM48 8V14H62L64 12V10L62 8ZM78 1H106L111 6V13L108 16L112 20V26L107 31H78ZM87 8V13H101L103 11V9L102 8ZM87 19V24H102L103 23V21L101 19ZM116 1H125V31H116ZM128 1H160V9H149V31H139V9H128Z"/>
+ <path fill="var(--fire)" d="M171 7L177 1H203L201 8H181L180 9V12L199 13L204 18V25L198 31H170L172 24H194L195 23V20L176 19L171 14ZM206 1H237V9H226V31H217V9H206ZM240 1H268L274 7V16L268 21L276 31H265L257 21H249V31H240ZM249 8V14H263L265 12V10L263 8ZM278 1H287V31H278Z"/>
+</symbol>
+<symbol id="endword" viewBox="0 0 70 32">
+ <path fill="var(--fire)" d="M1 1H10V12H14L24 1H35L21 16 36 31H24L14 20H10V31H1ZM38 1H69V8H47V12H66V19H47V24H69V31H38Z"/>
+</symbol>
+<symbol id="pad" viewBox="0 0 24 24"><path d="M7 5h10c3 0 4 4 5 11 .4 4-2 5-4 3l-3-3H9l-3 3c-2 2-4.4 1-4-3C3 9 4 5 7 5ZM8 9v4m-2-2h4m5 .5h.3m2.2-2.5h.3"/></symbol>
+<symbol id="audio" viewBox="0 0 24 24"><path d="M3 9h4l6-5v16l-6-5H3zM16 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/></symbol>
+<symbol id="mute" viewBox="0 0 24 24"><path d="M3 9h4l6-5v16l-6-5H3zM16 9l6 6m0-6-6 6"/></symbol>
+<symbol id="expand" viewBox="0 0 24 24"><path d="M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6"/></symbol>
+<symbol id="pause" viewBox="0 0 24 24"><path d="M8 5v14m8-14v14" stroke-width="3"/></symbol>
+<symbol id="arr" viewBox="0 0 24 24"><path d="M8 5l7 7-7 7"/></symbol>
+<symbol id="lock" viewBox="0 0 100 100"><path d="M3 27V3H27M73 3H97V27M97 73V97H73M27 97H3V73" vector-effect="non-scaling-stroke"/></symbol>
+<symbol id="aim" viewBox="0 0 100 100"><circle cx="50" cy="50" r="34" stroke-dasharray="33.4 20" transform="rotate(11 50 50)"/><path d="M2 50H26m48 0h24M50 4V25m0 50v21"/><circle cx="50" cy="50" r="2.6" fill="currentColor"/></symbol>
+<symbol id="shield" viewBox="0 0 24 24"><path d="M4 5l8-3 8 3v7q-1 6-8 10-7-4-8-10zM8 9l4-2 4 2"/></symbol>
+<symbol id="hull" viewBox="0 0 24 24"><path d="M12 2L2 21l10-5 10 5zM12 10v3"/></symbol>
+<symbol id="rocket" viewBox="0 0 24 24"><path d="M6 13L16 3l6-1-1 6-10 10-5-5ZM8 11H4L1 14h6m6 2v6l3-3v-6M7 17l-5 5M16 6l2 2"/></symbol>
+<symbol id="bolt" viewBox="0 0 24 24"><path d="M14 2 4 14h7l-1 8 10-12h-7z"/></symbol>
+<symbol id="matrix" viewBox="0 0 24 24"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/></symbol>
+<symbol id="power" viewBox="0 0 24 24"><path d="m12 1 10 6v10l-10 6-10-6V7zM12 5l-5 8h5v6l5-9h-5z"/></symbol>
+</defs></svg>
+<div id="shade"></div>
+<div id="notice" role="status"></div>
+<header>
+ <div class="brand" aria-label="星轨突袭 Orbit Strike">
+  <svg viewBox="0 0 76 64"><use href="#mark"/></svg>
+  <div><svg viewBox="0 0 362 32"><g transform="translate(6 0) skewX(-12)"><use width="307" height="32" href="#word"/><use x="290" width="70" height="32" href="#endword"/></g></svg><div>星轨突袭</div></div>
+ </div>
+ <div id="difficulty" role="group" aria-label="难度，按 Q 切换">
+  <button title="简单 · Q 切换"><i></i>简单</button>
+  <button title="普通 · Q 切换"><i></i>普通</button>
+  <button title="困难 · Q 切换"><i></i>困难</button>
+ </div>
+ <nav>
+  <button id="help" aria-label="操作说明" title="操作说明"><svg><use href="#pad"/></svg></button>
+  <button id="sound" aria-label="静音" title="静音 M"><svg><use href="#audio"/></svg></button>
+  <button id="full" aria-label="全屏" title="全屏 F"><svg><use href="#expand"/></svg></button>
+  <button id="pauseBtn" aria-label="暂停" title="暂停 Esc"><svg><use href="#pause"/></svg></button>
+ </nav>
+</header>
+<main id="menu">
+ <section class="mission">
+  <div class="eyebrow"><span id="number"></span><em></em><span id="zone"></span><small id="record"></small></div>
+  <h1 id="name"></h1>
+  <div id="stages" role="group" aria-label="任务选择">
+   <button title="1 · 近地拦截" aria-label="近地拦截"><img src="assets/earth.webp" alt=""><b>01</b></button>
+   <button title="2 · 赤星突围" aria-label="赤星突围"><img src="assets/mars.webp" alt=""><b>02</b></button>
+   <button title="3 · 星环要塞" aria-label="星环要塞"><img src="assets/rings.webp" alt=""><b>03</b></button>
+  </div>
+ </section>
+ <section id="hangar" hidden>
+  <div class="eyebrow">战机库 <span id="fleetCount"></span></div>
+  <div id="fleet" role="group" aria-label="选择战机"></div>
+  <div id="stats"></div>
+ </section>
+ <section class="deploy">
+  <div class="craft">
+   <button id="prev" title="上一架" aria-label="上一架"><svg><use href="#arr"/></svg></button>
+   <button id="craft" title="切换战机 V"><span id="callsign"></span><span id="role"></span></button>
+   <button id="next" title="下一架" aria-label="下一架"><svg><use href="#arr"/></svg></button>
+  </div>
+  <div id="actions">
+   <button id="browse" title="战机库 G" aria-expanded="false" aria-controls="hangar"><svg><use href="#matrix"/></svg><span></span></button>
+   <button id="start" class="primary" title="开始作战 Enter">开始作战<svg viewBox="0 0 34 24"><path d="M1 1h8l10 11L9 23H1l10-11zM15 1h8l10 11-10 11h-8l10-11z"/></svg></button>
+  </div>
+ </section>
+</main>
+<div id="hud">
+ <div class="objective"><div id="sector"></div><div><b id="wave"></b><span id="points"></span></div></div>
+ <div id="boss"><div><b>敌方指挥舰</b><span></span></div><div class="meter"><i></i></div></div>
+ <div id="reticle"><svg><use href="#aim"/></svg></div>
+ <div id="markers"></div>
+ <div id="alerts"><strong></strong><div></div></div>
+ <div id="feedback"></div>
+ <div id="damage"></div>
+ <div class="gauges left">
+  <div><svg><use href="#shield"/></svg>护盾<span id="shieldValue"></span></div><div class="meter"><i id="shieldBar"></i></div>
+  <div><svg><use href="#hull"/></svg>机体<span id="hullValue"></span></div><div class="meter"><i id="hullBar"></i></div>
+ </div>
+ <div class="gauges right">
+  <div><svg><use href="#rocket"/></svg>导弹 <kbd>K</kbd><span id="ammo"></span></div><div class="meter"><i id="reload"></i></div>
+  <div><svg><use href="#bolt"/></svg>加力 <kbd>Shift</kbd><span id="speed"></span></div><div class="meter"><i id="energy"></i></div>
+ </div>
+ <div id="combatSkills"><span id="gunKey"><kbd>J</kbd><span id="gun"></span></span>
+  <button id="special" data-action="special"><svg><use href="#power"/></svg><span id="ultimate"></span><kbd>L</kbd><b></b><i></i></button>
+  <span id="rollState"></span></div>
+ <div id="touch">
+  <div id="stick"><i></i></div>
+  <button data-action="boost">加力</button><button data-action="roll">翻滚</button>
+  <button data-action="missile">导弹</button><button data-action="fire"><svg><use href="#aim"/></svg>开火</button>
+ </div>
+</div>
+<div id="panel" hidden>
+ <section>
+  <div class="eyebrow" id="tag"></div>
+  <h2 id="title"></h2>
+  <div id="report"></div>
+  <div id="guide">
+   <p>战机自动前进。移动准星靠近敌机，出现锁定框后持续开火。击退编队并摧毁指挥舰即可过关。</p>
+   <div class="keymap">
+    <div><kbd>W A S D</kbd>或方向键移动</div><div><kbd>J</kbd>或左键连射</div>
+    <div><kbd>Shift</kbd>加力推进</div><div><kbd>K</kbd>或右键导弹</div>
+    <div><kbd>空格</kbd>翻滚闪避</div><div><kbd>C</kbd>切换镜头</div>
+    <div><kbd>L</kbd>特殊攻击</div><div><kbd>G</kbd>战机库</div>
+    <div><kbd>R</kbd>重新出击</div><div><kbd>Esc</kbd>暂停 / 返回</div>
+    <div><kbd>1 2 3</kbd>选择任务</div><div><kbd>V / Q</kbd>换机 / 难度</div>
+    <div><kbd>F / M</kbd>全屏 / 静音</div><div><kbd>H</kbd>隐藏仪表</div>
+   </div>
+   <p class="touch-help">左手拖动摇杆控制方向，右手按住开火，点亮色技能键释放特殊攻击。横屏视野更好。</p>
+   <p>特殊攻击每 9 秒充能一次，敌机出现后即可释放。导弹自动补充。横移躲避红色炮火，翻滚可穿过岩石。收集绿色补给修复战机。</p>
+  </div>
+  <div class="choices">
+   <button id="accept" class="primary"></button><button id="retry">重试</button><button id="back">返回机库</button>
+  </div>
+ </section>
+</div>
+<div id="loader"><svg viewBox="0 0 76 64"><use href="#mark"/></svg><b>星轨突袭</b><span id="status">正在接入轨道</span></div>
+<script type="module" src="main.js"></script>
+</body>
+</html>

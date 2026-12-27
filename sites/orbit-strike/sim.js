@@ -1,0 +1,530 @@
+import {ships} from './arsenal.js';
+
+// Coordinates are player-relative along Z. The ship advances toward -Z while
+// the world and incoming debris move past it. All times are in seconds.
+const clamp = (v, low, high) => Math.max(low, Math.min(high, v));
+const approach = (a, b, rate, dt) => b + (a - b) * Math.exp(-rate * dt);
+const TAU = 2 * Math.PI;
+const ROLL = 0.55;
+const TURNAROUND = 2.65;
+
+const primaries = {
+  pulse:   { interval:0.13, damage:6,  speed:305, r:0.44, count:2 },
+  rapid:   { interval:0.065, damage:6, speed:390, r:0.35, count:1 },
+  scatter: { interval:0.40, damage:5, speed:270, r:0.60, count:8 },
+  plasma:  { interval:0.60, damage:60, speed:177, r:2.1, count:1 },
+  rail:    { interval:0.93, damage:93 },
+  arc:     { interval:0.30, damage:24 },
+};
+const abilities = {
+  beam:  { duration:1.6, delay:0.35, interval:1/15 },
+  swarm: { duration:0.5, delay:0, interval:0.12 },
+  storm: { duration:0.7, delay:0, interval:0.26 },
+};
+const distance = (a,b) => Math.hypot(a.x-b.x, a.y-b.y, a.z-b.z);
+const levels = [
+  { hp:0.82, interval:1.24, damage:0.68, accuracy:3.5, speed:66, lock:1.25 },
+  { hp:1,    interval:1,    damage:1,    accuracy:1.9, speed:78, lock:1 },
+  { hp:1.10, interval:0.80, damage:1.23, accuracy:0.9, speed:94, lock:0.85 },
+];
+// Letters are slots across the formation from left to right. The final
+// formation always includes a command ship with two flanking escorts.
+const formations = [
+  ['FFF',  'FFHF',  'FHFHF', 'FBF'],
+  ['FFFF', 'HFHF',  'FHFFH', 'HBF'],
+  ['FHFF', 'FHFFH', 'HFHHF', 'HBH'],
+];
+const classes = {
+  F: { type:'fighter', r:4.5, hp:170, interval:3.4, damage:16, points:150 },
+  H: { type:'heavy',   r:6.6, hp:315, interval:2.9, damage:21, points:300 },
+  B: { type:'boss',    r:18, hp:1800, interval:1.5, damage:27, points:1500 },
+};
+
+// Swept projectile collision against an ellipsoid. A fast pulse may travel
+// an entire fighter radius per tick; testing only its endpoint can miss.
+function intersects(shot, body, rx, ry, rz, dt) {
+  const a = (shot.x - body.x) / rx;
+  const b = (shot.y - body.y) / ry;
+  const c = (shot.z - body.z) / rz;
+  const dx = shot.vx / rx, dy = shot.vy / ry, dz = shot.vz / rz;
+  const t = clamp(-(a*dx + b*dy + c*dz) / (dx*dx + dy*dy + dz*dz), -dt, 0);
+  return (a + dx*t)**2 + (b + dy*t)**2 + (c + dz*t)**2 <= 1;
+}
+
+export class Simulation {
+  constructor(stage=0, difficulty=1, craft=0) {
+    this.stage = stage;
+    this.difficulty = difficulty;
+    this.craft = craft;
+    this.level = levels[difficulty];
+    this.ship = ships[craft];
+    this.time = this.distance = this.score = this.kills = 0;
+    this.speed = this.ship.speed;
+    this.status = 'playing';
+    this.wave = 0;
+    this.waves = formations[stage].length;
+    this.waveTimer = this.waveAge = 0;
+    this.rockTimer = stage === 1 ? 2.8 : 5;
+    this.nextId = 1;
+    this.seed = 8131 + stage;
+    this.player = {
+      x:0, y:0, z:0, vx:0, vy:0, roll:0, rollTime:0, rollCd:0, invuln:0,
+      hull:this.ship.hull, maxHull:this.ship.hull,
+      shield:this.ship.shield, maxShield:this.ship.shield, regenDelay:0,
+      energy:100, boosting:false, depleted:false, energyDelay:0,
+      missiles:3, maxMissiles:3, missileCd:0, reload:0, reloadTime:this.ship.reload,
+      fireCd:0, target:null, missileTarget:null,
+      specialCd:0, specialMax:9, specialLeft:0, charge:0,
+    };
+    this.barrel = 1;
+    this.enemies = [];
+    this.shots = [];
+    this.rocks = [];
+    this.pickups = [];
+    this.events = [];
+    this.spawnWave();
+    this.lock();
+  }
+
+  random() {
+    this.seed = (Math.imul(this.seed, 1664525) + 1013904223) >>> 0;
+    return this.seed / 4294967296;
+  }
+
+  emit(type, at, value=0, weapon) {
+    const { x, y, z, r=1, id, type:kind } = at;
+    this.events.push({ type, x, y, z, r, id, kind, value, weapon });
+  }
+
+  spawnWave() {
+    this.waveAge = 0;
+    const line = formations[this.stage][this.wave++];
+    const last = this.wave === this.waves;
+    for (let i=0; i<line.length; i++) {
+      const spec = classes[line[i]];
+      const boss = spec.type === 'boss';
+      const hp = Math.round((spec.hp + (boss ? 300*this.stage : 0)) * this.level.hp);
+      const slot = 2*i/(line.length-1) - 1;
+      const enemy = {
+        ...spec, hp, maxHp:hp, id:this.nextId++, slot, index:i,
+        x:0, y:0, z:0, vx:0, vy:0, vz:0, flash:0, windup:0, volley:0,
+        cd:1.3 + ((i+1) % line.length)*0.43 + (this.wave === 1 ? 0 : 0.8),
+        phase:i*1.7 + this.wave*0.9, escort:last && !boss,
+      };
+      this.path(enemy, 0);
+      this.enemies.push(enemy);
+    }
+    this.emit('wave', this.player, this.wave);
+  }
+
+  path(e, dt) {
+    const { x, y, z, slot, phase } = e;
+    const t = this.waveAge;
+    const dive = this.wave === 1 ? 0 : Math.max(0, 1 - t/1.7)**2;
+    if (e.type === 'boss') {
+      e.x = 11 * Math.sin(t*0.44);
+      e.y = 4 + 6 * Math.cos(t*0.62);
+      e.z = -124 - 20 * Math.sin(t*0.36) - dive*130;
+    } else {
+      const fast = e.type === 'fighter';
+      const turn = t * (fast ? 0.96 : 0.58);
+      // Adjacent slots occupy separate depth bands. A shared sweep keeps the
+      // formation together as individual fighters break out of line.
+      const side = e.index % 2 ? -1 : 1;
+      const sweep = 8*Math.sin(0.80*t);
+      e.x = slot*(e.escort ? 25 : 20) + sweep + Math.sin(turn + phase)*(fast ? 4 : 3) + dive*slot*17;
+      e.y = 2 + side*6 + Math.cos(1.15*turn + phase)*(fast ? 7 : 5) + dive*side*11;
+      e.z = e.escort ? -69 - 8*Math.cos(turn + phase) - dive*119
+        : -105 - side*17 - 9*Math.cos(turn*0.65 + phase) - 13*Math.sin(0.62*t) - dive*115;
+      // Open with a clear target above the nose and two wider wingmen.
+      if (this.wave === 1 && t < 5) {
+        const entry = (1-t/5)**2;
+        e.x += (slot*32 - e.x)*entry;
+        e.y += ((Math.abs(slot) < 0.5 ? 7 : slot*7+2) - e.y)*entry;
+        e.z += ((Math.abs(slot) < 0.5 ? -83 : -105) - e.z)*entry;
+      }
+    }
+    if (dt) {
+      e.vx = (e.x-x)/dt;
+      e.vy = (e.y-y)/dt;
+      e.vz = (e.z-z)/dt;
+    }
+  }
+
+  move(dt, input) {
+    const p = this.player;
+    for (const k of ['invuln','rollCd','missileCd','fireCd','regenDelay','energyDelay','specialCd','specialLeft']) {
+      p[k] = p[k] <= dt+1e-8 ? 0 : p[k]-dt;
+    }
+    if (!p.regenDelay) p.shield = Math.min(p.maxShield, p.shield + 8*dt);
+    if (p.reload > 0) {
+      p.reload -= dt;
+      if (p.reload <= 0) p.reload = ++p.missiles < p.maxMissiles ? p.reloadTime : 0;
+    }
+
+    if (p.energy >= 25) p.depleted = false;
+    const boost = !!input.boost && !p.depleted;
+    if (boost) {
+      if (!p.boosting) this.emit('boost', p);
+      p.energy = Math.max(0, p.energy - dt*31);
+      p.depleted = p.energy === 0;
+      p.energyDelay = 0.65;
+    } else if (!p.energyDelay) p.energy = Math.min(100, p.energy + dt*16);
+    p.boosting = boost;
+    this.speed = approach(this.speed, this.ship.speed + (boost ? 43 : 0), 5, dt);
+    this.distance += this.speed * dt;
+
+    const x = input.x || 0, y = input.y || 0;
+    if (input.roll && !p.rollCd) {
+      p.rollDir = Math.sign(x) || (p.x > 0 ? -1 : 1);
+      p.rollTime = p.invuln = ROLL;
+      p.rollCd = 2.6;
+      this.emit('roll', p, p.rollDir);
+    }
+    let offset = 0;
+    if (p.rollTime > 0) {
+      p.rollTime = Math.max(0, p.rollTime - dt);
+      const t = 1 - p.rollTime / ROLL;
+      p.roll = p.rollTime ? -p.rollDir * TAU * t*t*(3 - 2*t) : 0;
+      offset = p.rollDir * 26 * Math.sin(Math.PI*t);
+    }
+    const speed = this.ship.strafe * (boost ? 1.45 : 1) / Math.max(1, Math.hypot(x,y));
+    p.vx = approach(p.vx, x*speed, 9, dt);
+    p.vy = approach(p.vy, y*speed, 9, dt);
+    p.x = clamp(p.x + (p.vx + offset)*dt, -27, 27);
+    p.y = clamp(p.y + p.vy*dt, -16, 16);
+    if (Math.abs(p.x) === 27) p.vx = 0;
+    if (Math.abs(p.y) === 16) p.vy = 0;
+  }
+
+  lock() {
+    const p = this.player;
+    let laser = Infinity, missile = Infinity;
+    const previous = p.target;
+    p.target = p.missileTarget = null;
+    for (const e of this.enemies) {
+      const off = Math.hypot(e.x-p.x, (e.y-p.y)*1.15);
+      const edge = off - e.r*0.65 - (previous === e.id ? 2 : 0);
+      const rank = edge - e.z*0.028;
+      const range = this.ship.weapon === 'rail' ? 280 : 215;
+      if (e.z > -range && edge < (5 - e.z*0.085)*this.level.lock && rank < laser) {
+        p.target = e.id;
+        laser = rank;
+      }
+      if (e.z > -270 && edge < 14 - e.z*0.43 && rank < missile) {
+        p.missileTarget = e.id;
+        missile = rank;
+      }
+    }
+    if (p.target !== null) p.missileTarget = p.target;
+  }
+
+  hit(e, value, weapon) {
+    e.hp = Math.max(0, e.hp - value);
+    e.flash = 1;
+    this.emit('hit', e, value, weapon);
+    if (!e.hp) {
+      this.score += e.points;
+      this.kills++;
+      this.emit('kill', e, e.points, weapon);
+      this.enemies.splice(this.enemies.indexOf(e), 1);
+      this.lock();
+    }
+  }
+
+  ray(kind, source, end, life) {
+    const {x,y,z} = end;
+    this.events.push({type:'ray',kind,life,x,y,z,
+      from:[source.x,source.y,source.z],to:[x,y,z]});
+  }
+
+  // Chain by physical distance, without revisiting a ship. The storm's
+  // leader receives extra damage and can bridge gaps across the whole wave.
+  chain(origin, first, storm) {
+    const kind = storm ? 'storm' : 'arc';
+    const available = this.enemies.slice();
+    let source=origin, target=first;
+    for (let i=0; target && (storm || i<3); i++) {
+      this.ray(kind, source, target, storm ? 0.18 : 0.13);
+      const damage = storm ? (i ? 23 : 52) : Math.round(primaries.arc.damage * 0.5**i);
+      this.hit(target, damage, kind);
+      available.splice(available.indexOf(target),1);
+      source = target;
+      target = null;
+      let range = storm ? Infinity : 55;
+      for (const e of available) {
+        const d = distance(source,e);
+        if (d < range) {
+          target = e;
+          range = d;
+        }
+      }
+    }
+  }
+
+  primary() {
+    const p = this.player, weapon = this.ship.weapon;
+    const spec = primaries[weapon];
+    const target = this.enemies.find(e => e.id === p.target);
+    p.fireCd = spec.interval;
+    this.emit('fire', {...p,type:weapon});
+    if (weapon === 'arc' || weapon === 'rail') {
+      const muzzle = {x:p.x,y:p.y,z:-5};
+      if (weapon === 'arc' && target) this.chain(muzzle, target, false);
+      else {
+        this.ray(weapon, muzzle, target || {...muzzle,z:-270}, weapon === 'rail' ? 0.18 : 0.13);
+        if (target) this.hit(target, spec.damage, weapon);
+      }
+      return;
+    }
+    // Alternating barrels for the rotary cannon, paired banks for pulse
+    // and scatter shots, a single central launch tube for the plasma orb.
+    for (let i=0; i<spec.count; i++) {
+      const side = spec.count === 1 ? this.barrel : i%2 ? 1 : -1;
+      const offset = weapon === 'plasma' ? 0 : side*3.2;
+      const x = p.x + offset*Math.cos(p.roll), y = p.y + offset*Math.sin(p.roll);
+      const z = offset ? -3 : -5, vz = -spec.speed;
+      const eta = target ? (target.z-z)/(vz-target.vz) : 0;
+      let vx = target ? (target.x-x)/eta + target.vx*0.85 : 0;
+      let vy = target ? (target.y-y)/eta + target.vy*0.85 : 0;
+      if (weapon === 'scatter') {
+        const angle = (i>>1)*Math.PI/2 + (i>=4 ? Math.PI/4 : 0) + (side<0 ? Math.PI : 0);
+        const spread = (i<4 ? 0.018 : 0.051)*spec.speed;
+        vx += Math.cos(angle)*spread;
+        vy += Math.sin(angle)*spread;
+      }
+      this.shots.push({ id:this.nextId++, type:'laser', weapon, side, age:0,
+        x,y,z,vx,vy,vz, r:spec.r, damage:spec.damage });
+    }
+    this.barrel *= -1;
+  }
+
+  launch(target, side, pair=-1) {
+    const p = this.player, special = pair>=0;
+    const shot = {
+      id:this.nextId++, type:'missile', target, side, special, age:0,
+      weapon:special ? 'swarm' : 'missile',
+      x:p.x + 2.6*side, y:p.y-0.6, z:-2,
+      vx:side*(special ? 85-16*pair : 65), vy:special ? 30+17*pair : 28,
+      vz:-72, r:1.2, damage:special ? 42 : 128,
+    };
+    this.shots.push(shot);
+    if (!special) this.emit('missile', shot);
+  }
+
+  special(activate) {
+    const p = this.player, kind = this.ship.special, spec = abilities[kind];
+    if (activate && !p.specialCd && this.enemies.length) {
+      p.specialCd = p.specialMax;
+      p.specialLeft = spec.duration;
+      this.pulses = 0;
+      this.focus = p.missileTarget;
+      this.emit('special',{...p,type:kind});
+    }
+    if (!p.specialLeft) return;
+    const age = spec.duration - p.specialLeft;
+    p.charge = age < spec.delay ? age/spec.delay : 0;
+    if (!this.enemies.length || age+1e-8 < spec.delay + this.pulses*spec.interval) return;
+    const muzzle = {x:p.x,y:p.y,z:-5};
+    const target = this.enemies.find(e=>e.id===this.focus)
+      || this.enemies.find(e=>e.id===p.missileTarget) || this.enemies[0];
+    this.focus = target.id;
+    if (kind === 'beam') {
+      this.ray(kind,muzzle,target,0.1);
+      this.hit(target,17,kind);
+    } else if (kind === 'storm') {
+      this.chain(muzzle,target,true);
+    } else if (this.pulses < 4) {
+      const enemies = this.enemies.slice().sort((a,b) => a.x-b.x);
+      for (const side of [-1,1]) {
+        const index = this.pulses % enemies.length;
+        const e = enemies[side < 0 ? index : enemies.length-1-index];
+        this.launch(e.id,side,this.pulses);
+      }
+    }
+    this.pulses++;
+  }
+
+  shoot(input) {
+    const p = this.player;
+    this.special(input.special);
+    if (input.fire && !p.fireCd) this.primary();
+    if (input.missile && !p.missileCd && p.missiles && p.missileTarget !== null) {
+      this.launch(p.missileTarget,p.missiles % 2 ? 1 : -1);
+      p.missiles--;
+      p.missileCd = 0.7;
+      if (!p.reload) p.reload = p.reloadTime;
+    }
+  }
+
+  barrage(e) {
+    const p = this.player;
+    const error = this.level.accuracy;
+    // Veteran crews alternate direct shots with leading shots. The aim
+    // freezes as soon as a bolt leaves the muzzle so braking still works.
+    const lead = this.difficulty === 2 && e.volley % 2 ? 0.6 : 0.12;
+    const tx = clamp(p.x + p.vx*lead, -27, 27) + error*(this.random()*2-1);
+    const ty = clamp(p.y + p.vy*lead, -16, 16) + error*(this.random()*2-1);
+    const boss = e.type === 'boss';
+    const burning = boss && e.hp/e.maxHp < 0.45;
+    const count = boss ? (burning ? 5 : 3) : e.type === 'heavy' ? 2 : 1;
+    const angle = boss ? e.volley*Math.PI/(this.stage + 2) : 0;
+    for (let i=0; i<count; i++) {
+      const slot = i - (count-1)/2;
+      const x = e.x + slot*e.r*0.38, y = e.y, z = e.z + e.r*0.4;
+      const vz = this.level.speed + (boss ? 8 : 0);
+      const eta = -z / vz;
+      const spread = boss ? slot*9 : i*7;
+      const vx = (tx - x + spread*Math.cos(angle))/eta;
+      const vy = (ty - y + spread*Math.sin(angle))/eta;
+      this.shots.push({
+        id:this.nextId++, type:'enemy', x,y,z,vx,vy,vz, r:boss ? 1.25 : 0.85,
+        damage:Math.round(e.damage*this.level.damage),
+      });
+    }
+    e.volley++;
+    e.cd = e.interval * this.level.interval * (burning ? 0.7 : 1) * (0.86 + this.random()*0.28);
+    this.emit('enemyFire', e);
+  }
+
+  damage(value, source) {
+    const p = this.player;
+    if (p.invuln) return;
+    const amount = p.boosting ? Math.ceil(value*0.6) : value;
+    p.hull = Math.max(0, p.hull - Math.max(0, amount - p.shield));
+    p.shield = Math.max(0, p.shield - amount);
+    p.regenDelay = 3.8;
+    p.invuln = 0.42;
+    this.emit('damage', { ...p, type:source }, amount);
+    if (!p.hull) {
+      this.status = 'lost';
+      this.emit('lose', p, this.score);
+    }
+  }
+
+  flyShots(dt) {
+    const p = this.player;
+    for (let i=this.shots.length-1; i>=0; i--) {
+      const s = this.shots[i];
+      if (s.type !== 'enemy') s.age += dt;
+      if (s.type === 'missile') {
+        let e = this.enemies.find(o => o.id === s.target && o.z < s.z);
+        if (!e) {
+          // A pulse can destroy the lock while a slower missile is still in
+          // flight. Transfer only to a ship inside the forward seeker cone.
+          e = this.enemies.find(o => Math.hypot(s.x-o.x, s.y-o.y) < (s.z-o.z)*0.6);
+          if (e) s.target = e.id;
+        }
+        // Clear the wing first, then bend onto the target and tighten the
+        // turn as the seeker closes in. Swarm rockets fan out further.
+        if (s.age > (s.special ? 0.19 : 0.13)) {
+          s.vz = approach(s.vz, -195, 4, dt);
+          if (e) {
+            const eta = Math.max(0.025, (e.z-s.z)/s.vz);
+            const turn = clamp(5/eta, 8, 45);
+            s.vx = approach(s.vx, (e.x-s.x)/eta + e.vx, turn, dt);
+            s.vy = approach(s.vy, (e.y-s.y)/eta + e.vy, turn, dt);
+          }
+        }
+      }
+      s.x += s.vx*dt;
+      s.y += s.vy*dt;
+      s.z += s.vz*dt;
+      let spent = s.z < -300 || s.z > 22;
+      if (s.type === 'enemy') {
+        if (intersects(s, p, 3.1+s.r, 1.45+s.r, 3.5+s.r, dt)) {
+          this.damage(s.damage,'enemy');
+          spent = true;
+        }
+      } else {
+        for (const e of this.enemies) {
+          if (!intersects(s,e,e.r+s.r,e.r*0.75+s.r,e.r+s.r,dt)) continue;
+          this.hit(e, s.damage, s.weapon);
+          if (s.weapon === 'plasma') {
+            for (const other of this.enemies.slice()) {
+              if (other !== e && distance(e,other) < 35) this.hit(other,26,s.weapon);
+            }
+          }
+          spent = true;
+          break;
+        }
+      }
+      if (spent) this.shots.splice(i,1);
+      if (this.status !== 'playing') return;
+    }
+  }
+
+  debris(dt) {
+    const p = this.player;
+    this.rockTimer -= dt;
+    if (this.rockTimer <= 0 && !this.waveTimer) {
+      const r = 4.2 + this.random()*3;
+      const x = clamp(p.x + this.random()*20 - 10, -28, 28);
+      const y = clamp(p.y + this.random()*14 - 7, -16, 16);
+      this.rocks.push({ id:this.nextId++, x,y,z:-188,r, danger:false });
+      this.rockTimer = [6.8,3.7,5.6][this.stage] + this.random()*1.5;
+    }
+    for (let i=this.rocks.length-1; i>=0; i--) {
+      const rock = this.rocks[i];
+      rock.z += this.speed*dt;
+      rock.danger = Math.hypot(p.x-rock.x, p.y-rock.y) < rock.r+2;
+      if (rock.danger && Math.abs(rock.z) < rock.r+1) {
+        this.rocks.splice(i,1);
+        this.damage(Math.round(32*this.level.damage),'rock');
+        if (this.status !== 'playing') return;
+      } else if (rock.z > 10) this.rocks.splice(i,1);
+    }
+    for (let i=this.pickups.length-1; i>=0; i--) {
+      const item = this.pickups[i];
+      item.z += this.speed*dt;
+      if (Math.hypot(p.x-item.x,p.y-item.y,item.z) < item.r+4) {
+        this.pickups.splice(i,1);
+        p.shield = Math.min(p.maxShield, p.shield+40);
+        p.hull = Math.min(p.maxHull, p.hull+25);
+        p.missiles = Math.min(p.maxMissiles, p.missiles+1);
+        if (p.missiles === p.maxMissiles) p.reload = 0;
+        this.score += 100;
+        this.emit('pickup', item, 100);
+      } else if (item.z > 10) this.pickups.splice(i,1);
+    }
+  }
+
+  nextWave(dt) {
+    if (this.enemies.length) return;
+    if (this.wave === this.waves) {
+      this.status = 'won';
+      this.emit('win', this.player, this.score);
+    } else if (!this.waveTimer) {
+      this.waveTimer = TURNAROUND;
+      this.pickups.push({
+        id:this.nextId++, type:'supply', r:2.7,
+        x:this.player.x*0.45, y:this.player.y*0.45, z:-120,
+      });
+    } else {
+      this.waveTimer = Math.max(0, this.waveTimer - dt);
+      if (!this.waveTimer) this.spawnWave();
+    }
+  }
+
+  step(dt, input={}) {
+    if (this.status !== 'playing' || dt <= 0) return;
+    this.time += dt;
+    this.waveAge += dt;
+    this.move(dt, input);
+    for (const e of this.enemies) {
+      this.path(e, dt);
+      e.flash = Math.max(0, e.flash - dt*12);
+      e.cd -= dt;
+      if (e.cd <= 0) this.barrage(e);
+      e.windup = Math.max(0, 1 - e.cd/0.52);
+    }
+    this.lock();
+    this.shoot(input);
+    this.flyShots(dt);
+    if (this.status !== 'playing') return;
+    this.debris(dt);
+    if (this.status !== 'playing') return;
+    this.nextWave(dt);
+    this.lock();
+  }
+}
