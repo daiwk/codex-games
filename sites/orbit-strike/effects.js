@@ -101,7 +101,7 @@ export function createEffects(world){
   root.add(shield);
   function trigger(e){
     guns.trigger(e);
-    if(e.type==='kill'||e.type==='hit'||e.type==='lose')blasts.trigger(e);
+    if(e.type==='kill'||e.type==='hit'||e.type==='detonate'||e.type==='lose')blasts.trigger(e);
   }
   function tick(dt,g){
     guns.tick(dt,g);

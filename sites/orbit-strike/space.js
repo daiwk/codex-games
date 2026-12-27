@@ -1,3 +1,4 @@
+import {createArmory} from './armory.js';
 import * as T from 'three';
 import { GLTFLoader } from './vendor/GLTFLoader.js';
 import { createFighter } from './fighter.js';
@@ -114,6 +115,8 @@ export async function createSpace(canvas,status) {
   const plate=new T.MeshBasicMaterial({map:sky[0],toneMapped:false,depthTest:false,depthWrite:false});
   backdrop.add(new T.Mesh(new T.PlaneGeometry(2,2),plate));
   scene.environment=reflectionMap();scene.environmentIntensity=.56;
+  const armory=createArmory(renderer,scene.environment);
+  let inspect=false,displayTime=0;
   const sun=new T.DirectionalLight(0xffe6c9,3.55);
   sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);
   Object.assign(sun.shadow.camera,{left:-9,right:9,bottom:-9,top:9,near:.1,far:62});
@@ -202,12 +205,13 @@ export async function createSpace(canvas,status) {
   }
   function menu(t,stage,i,spin,angle,hangar=false){
     select(i);
+    inspect=hangar;displayTime=t;
     const narrow=aspect<.85;
-    const size=min(1.09,aspect/(narrow?1.14:1.72))*(hangar?.84:1)*(i===7?.93:1);
+    const size=min(1.09,aspect/(narrow?1.14:1.72))*(hangar?.72:1)*(i===7?.93:1);
     const fov=2*Math.atan(.367/size)*180/PI;
     camera.position.set(0,0,18);
     camera.rotation.set(0,0,0);
-    setLens(fov,narrow?0:hangar?.418:.213,narrow?.165:hangar?.18:.108);
+    setLens(fov,narrow?0:hangar?.45:.213,narrow?.165:hangar?.321:.108);
     craft.visible=true;
     craft.position.set(0,.105*sin(t*.7),0);
     craft.rotation.set((i===7?.29:.455)+.024*sin(.34*t)+angle,(i===7?.68:.86)+.10*sin(t*.19)+spin,-.11+.035*cos(.48*t),'XYZ');
@@ -216,6 +220,7 @@ export async function createSpace(canvas,status) {
     if(hangar)station.visible=false;
   }
   function flight(g,dt,lens){
+    inspect=false;
     const p=g.player,t=g.time;
     const release=1-Math.exp(-dt*7.4);
     boost+=((p.boosting?1:0)-boost)*release;
@@ -241,6 +246,7 @@ export async function createSpace(canvas,status) {
   }
   function draw(){
     renderer.clear();renderer.render(backdrop,screen);renderer.render(scene,camera);
+    if(inspect)armory.render(index,displayTime);
   }
   return {scene,camera,project,rock:rock[0],fleet,resize,menu,flight,draw,adapt,
     orientation:()=>craft.quaternion,muzzles:()=>craft.userData.muzzles,

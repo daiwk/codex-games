@@ -1,5 +1,5 @@
 import {sectors,escapeHint} from './sectors.js';
-import {weapons,specials} from './arsenal.js';
+import {weapons,missiles,specials} from './arsenal.js';
 const $=id=>document.getElementById(id);
 const place=(el,{x,y})=>{el.style.transform='translate('+Math.round(x)+'px,'+Math.round(y)+'px) translate(-50%,-50%)';};
 const setText=(el,value)=>{if(el.textContent!==value)el.textContent=value;};
@@ -84,10 +84,11 @@ export function createHud(project){
     }
     setText($('gun'),weapons[g.ship.weapon]);
     setText($('ultimate'),specials[g.ship.special]);
+    setText($('rocketName'),missiles[g.ship.missile]);
     const wait=p.specialCd>0,activeSkill=p.specialLeft>0;
     $('special').classList.toggle('recharging',wait&&!activeSkill);
     $('special').classList.toggle('online',activeSkill);
-    setText($('special').querySelector('b'),activeSkill?(p.charge?'蓄能':'释放'):wait?p.specialCd.toFixed(1)+' s':'就绪');
+    setText($('special').querySelector('b'),activeSkill?(p.charge?'蓄能':g.jamUntil>g.time?'封锁':g.vortex?'吸收':'释放'):wait?p.specialCd.toFixed(1)+' s':'就绪');
     bar($('special').querySelector('i'),1-p.specialCd/p.specialMax);
     setText($('wave'),'波次 '+fmt(g.wave)+' / '+fmt(g.waves));
     setText($('points'),String(g.score).padStart(6,'0'));

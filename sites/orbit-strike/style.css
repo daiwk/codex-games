@@ -221,7 +221,7 @@ kbd{display:inline-block;border:1px solid #92acce70;background:#abc9ed12;border-
 #browse:hover,#browse[aria-expanded=true]{background:#214164de;color:#a0f4ff;border-color:var(--ice)}
 #role{color:#d9e5f5;letter-spacing:.12em;font-size:clamp(13px,.94vw,18px);white-space:pre}
 #callsign{font-size:clamp(21px,1.65vw,35px)}
-.hangar #shade{background:linear-gradient(90deg,#020812ed 0,#020915a8 34%,transparent 70%),linear-gradient(transparent 48%,#020812eb)}
+.hangar #shade{background:linear-gradient(90deg,#020812ed 0,#020915a8 34%,transparent 54%),linear-gradient(transparent 45%,#0208121c 78%,#02081294)}
 .hangar .mission{display:none}
 #hangar{width:min(42vw,78vh,840px);color:#fff;align-self:center}
 #hangar .eyebrow{font-size:clamp(18px,1.72vw,32px);font-weight:800;gap:.7em;letter-spacing:.15em}
@@ -286,7 +286,7 @@ kbd{display:inline-block;border:1px solid #92acce70;background:#abc9ed12;border-
  #stats{font-size:11px}
  #fleet span{font-size:12px}
  #fleet{gap:6px}
- .hangar #shade{background:#030b18d9}
+ .hangar #shade{background:linear-gradient(#030b18d9 56%,#030b182a 82%,#030b18c4)}
  .hangar #menu{bottom:4vh;gap:2.4vh}
  #combatSkills>span{display:none}
  #combatSkills #special{padding:.7em .56em}
@@ -341,4 +341,70 @@ kbd{display:inline-block;border:1px solid #92acce70;background:#abc9ed12;border-
  .gauges{width:calc((100vw - 2 * var(--edge) - 106px) / 2);white-space:nowrap}
  .gauges kbd,#special kbd{display:none}
  #combatSkills #special{font-size:11px;gap:.35em;padding:.64em .5em;letter-spacing:0}
+}
+
+/* The inspection viewport shows the exact missile used by the current ship. */
+#role{display:flex;align-items:center;justify-content:center;letter-spacing:.04em;font-size:clamp(12px,.92vw,18px)}
+#role span+span::before{content:'/';margin:0 .59em;color:#a9c5e5a8}
+#role span:nth-child(2){color:var(--weapon)}
+#payload{display:none}
+.hangar .deploy{width:min(44vw,87vh,860px)}
+.hangar .craft{margin-bottom:1.3vh}
+.hangar #payload{display:flex;align-items:stretch;justify-content:space-between;margin-bottom:2vh;gap:1.1vw;border-block:1px solid #b6d8f740;
+  background:linear-gradient(98deg,transparent 25%,#08172b9e 50%,#06101cdd);font-size:clamp(12px,1.01vw,21px)}
+.hangar #role span:nth-child(n+2){display:none}
+.hangar #role span:first-child:before{content:'J';margin-right:.6em;color:var(--weapon);font-weight:900}
+#munition{position:relative;flex:1;min-height:5.8em;pointer-events:none}
+#munition:before,#munition:after{content:'';position:absolute;left:0;top:12%;width:.7em;height:.7em;border-left:2px solid var(--weapon);border-top:2px solid var(--weapon);opacity:.83}
+#munition:after{inset:auto 0 12% auto;transform:rotate(180deg)}
+.pairing{display:grid;align-content:center;gap:.9em;min-width:59%;padding:.95em .8em .95em 0}
+.pairing>div{display:flex;align-items:center;gap:.72em;white-space:nowrap}
+.pairing kbd{border:1px solid color-mix(in srgb,var(--weapon) 60%,transparent);width:1.7em;min-width:0;height:1.7em;
+  padding:0;display:grid;place-items:center;background:#1b2a3aab;color:var(--weapon);font:800 .92em Arial}
+.pairing strong{font-weight:800;letter-spacing:.09em}
+.pairing small{font-size:.91em;letter-spacing:.045em;color:#ccdfef}
+#rocketName{white-space:nowrap;font-weight:inherit}
+@media(max-width:1000px){
+ #role{font-size:11px}
+ .hangar #payload{font-size:11px}
+ .pairing{gap:.54em;padding-right:.44em}
+ .pairing>div{gap:.46em}
+ .pairing small{letter-spacing:0}
+}
+@media(max-height:540px) and (orientation:landscape){
+ .hangar .deploy{width:44vw}
+ .hangar #payload{font-size:11px;margin-bottom:1.7vh}
+ .hangar .craft{margin-bottom:1.25vh}
+ .hangar #craft{flex-direction:row;gap:1em;align-items:baseline}
+ .hangar #callsign{font-size:15px}
+ .hangar #role{font-size:10px}
+ #munition{min-height:4.8em}
+ .pairing{padding-block:.5em}
+ #role span+span::before{margin:0 .39em}
+}
+@media(max-aspect-ratio:17/20){
+ #role{font-size:clamp(11px,3vw,16px)}
+ .hangar #hangar{width:min(88vw,54vh)}
+ .hangar .deploy{width:100%}
+ .hangar #payload{margin-bottom:1.6vh;gap:2vw;font-size:clamp(11px,2.81vw,14px)}
+ .hangar #menu{gap:1.7vh}
+ .hangar .craft{margin-bottom:1.2vh;width:100%}
+ .hangar #craft{flex-direction:row;align-items:baseline;gap:1em}
+ .hangar #fleet{margin:1vh 0}
+ .hangar #callsign{font-size:clamp(15px,4.3vw,22px)}
+ .pairing{padding-block:.72em}
+ #munition{min-height:5.1em}
+}
+@media(max-width:720px){
+ #role span+span::before{margin:0 .29em}
+ .gauges.right>div{gap:.38em;letter-spacing:0}
+ .gauges.right kbd{display:none}
+}
+@media(max-width:365px){
+ #rocketName{font-size:10px}
+ .pairing small{font-size:9px}
+ .pairing strong{font-size:10px}
+ .pairing>div{gap:.38em}
+ .hangar #stats{font-size:10px}
+ .gauges.right svg{display:none}
 }

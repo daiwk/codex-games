@@ -5,11 +5,22 @@ import {Simulation} from './sim.js';
 import {Sound} from './audio.js';
 import {createEffects} from './effects.js';
 import {createHud,timeText} from './hud.js';
-import {ships,weapons,specials} from './arsenal.js';
+import {ships,weapons,missiles,specials} from './arsenal.js';
 
 const $=id=>document.getElementById(id);
 const names=sectors.map(s=>s.name);
 const ids=ships.map(s=>s.id),craftNames=ships.map(s=>s.name);
+const notes={
+  twin:'双翼夹击同一目标',beam:'持续照射锁定目标',
+  viper:'蛇形加速追击',swarm:'八枚微弹分头追击',
+  torpedo:'重弹范围爆破',inferno:'定点五次燃爆',
+  sabre:'加速贯穿装甲',orbital:'三次轨道炮打击',
+  volt:'电弧跳向邻舰',emp:'清弹并封锁火力 2.5 秒',
+  warp:'折跃至目标侧翼',vortex:'吸收敌弹后坍缩',
+  cluster:'分裂成四枚子弹头',barrage:'三波重弹覆盖轰炸',
+  helix:'螺旋绕飞追踪',storm:'三轮闪电连锁全队',
+  razor:'命中后追击第二艘',cross:'交叉斩击四次'
+};
 const levels=['简单','普通','困难'];
 const read=(key,fallback)=>{try{return localStorage.getItem('orbit:v1:'+key)??fallback;}catch{return fallback;}};
 function save(key,value){try{localStorage.setItem('orbit:v1:'+key,value);}catch{}}
@@ -37,7 +48,12 @@ function showMenu(){
   $('name').textContent=names[stage];
   $('callsign').innerHTML='<strong>'+ids[craft]+'</strong> '+craftNames[craft];
   const s=ships[craft];
-  $('role').textContent=weapons[s.weapon]+'  /  '+specials[s.special];
+  $('role').innerHTML='<span>'+weapons[s.weapon]+'</span><span>'+missiles[s.missile]+'</span><span>'+specials[s.special]+'</span>';
+  $('kName').textContent=missiles[s.missile];
+  $('kEffect').textContent=notes[s.missile];
+  $('lName').textContent=specials[s.special];
+  $('lEffect').textContent=notes[s.special];
+  $('powerIcon').setAttribute('href','#'+s.special);
   $('fleetCount').textContent=String(craft+1).padStart(2,'0')+' / 0'+ships.length;
   $('stats').innerHTML='<strong>'+s.role+'</strong><span>机体 <b>'+s.hull+'</b></span><span>护盾 <b>'+s.shield+'</b></span><span>机动 <b>'+s.strafe+'</b></span>';
   document.body.style.setProperty('--weapon','#'+s.color.toString(16).padStart(6,'0'));
@@ -93,6 +109,7 @@ function begin(){
   g=new Simulation(stage,difficulty,craft);
   setMode('playing');world.reset();fx.reset();hull.reset();hud.reset();
   $('sector').textContent=names[stage];
+  $('powerIcon').setAttribute('href','#'+g.ship.special);
   finishDelay=0;carry=0;
   sound.play({type:'launch'});
   events();
@@ -199,7 +216,7 @@ function setupControls(){
   $('browse').onclick=()=>{toggleHangar(!hangar);$('browse').blur();sound.play({type:'click'});};
   ships.forEach((s,i)=>{
     const b=document.createElement('button');
-    b.title=s.id+' '+s.role+' · '+weapons[s.weapon]+' / '+specials[s.special];
+    b.title=s.id+' '+s.role+' · '+weapons[s.weapon]+' / '+missiles[s.missile]+' / '+specials[s.special];
     b.innerHTML='<i></i><span><small>'+s.id+'</small>'+s.name+'</span>';
     b.firstChild.style.backgroundPosition=(i%3*50)+'% '+(Math.floor(i/3)*50)+'%';
     b.onclick=()=>prepare(stage,i,difficulty);
@@ -294,14 +311,14 @@ function animate(now){
   }
 }
 function textState(){
-  const info={ready:mode!=='loading',mode,hangar,roster:mode==='menu'?ids:undefined,weapon:ships[craft].weapon,special:ships[craft].special,stage:stage+1,mission:names[stage],boss:sectors[stage].boss,weather:sectors[stage].weather,craft:ids[craft],difficulty:levels[difficulty],muted,
+  const info={ready:mode!=='loading',mode,hangar,roster:mode==='menu'?ids:undefined,weapon:ships[craft].weapon,missile:ships[craft].missile,special:ships[craft].special,stage:stage+1,mission:names[stage],boss:sectors[stage].boss,weather:sectors[stage].weather,craft:ids[craft],difficulty:levels[difficulty],muted,
     bestSeconds:Number(read(recordKey(),0))||null,view:lens,hud:!document.body.classList.contains('clean')};
   if(g){
     const {time,status,speed,score,kills,wave,waves,waveTimer,player,rocks,pickups}=g;
-    Object.assign(info,{time,status,speed,score,kills,wave,waves,waveTimer,player,rocks,pickups,hazards:g.hazards,weatherDamage:g.weatherDamage,lastDamage:g.lastDamage,
+    Object.assign(info,{time,status,speed,score,kills,wave,waves,waveTimer,player,rocks,pickups,hazards:g.hazards,jamUntil:g.jamUntil,vortex:g.vortex,weatherDamage:g.weatherDamage,lastDamage:g.lastDamage,
       axes:'x right [-27,27], y up [-16,16], z negative ahead, meters. Align x/y with targets. Timers in seconds.',
       enemies:g.enemies.map(({id,type,x,y,z,r,vx,vy,hp,maxHp,enraged,windup})=>({id,type,x,y,z,r,vx,vy,hp,maxHp,enraged,windup})),
-      shots:g.shots.map(({type,weapon,x,y,z,vx,vy,vz,target})=>({type,weapon,x,y,z,vx,vy,vz,target}))});
+      shots:g.shots.map(({type,weapon,age,child,warped,bounced,x,y,z,vx,vy,vz,target})=>({type,weapon,age,child,warped,bounced,x,y,z,vx,vy,vz,target}))});
   }
   return JSON.stringify(info,(key,v)=>typeof v==='number'?Math.round(v*100)/100:v);
 }

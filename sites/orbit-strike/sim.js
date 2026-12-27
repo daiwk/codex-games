@@ -1,5 +1,6 @@
 import {advanceWeather} from './sectors.js';
 import {ships} from './arsenal.js';
+import {fireMissile, salvo, advanceMissile} from './guidance.js';
 
 // Coordinates are player-relative along Z. The ship advances toward -Z while
 // the world and incoming debris move past it. All times are in seconds.
@@ -18,9 +19,15 @@ const primaries = {
   arc:     { interval:0.30, damage:24 },
 };
 const abilities = {
-  beam:  { duration:1.6, delay:0.35, interval:1/15 },
-  swarm: { duration:0.5, delay:0, interval:0.12 },
-  storm: { duration:0.7, delay:0, interval:0.26 },
+  beam:     { duration:1.60, delay:0.35, interval:1/15, count:19 },
+  swarm:    { duration:0.50, delay:0, interval:0.12, count:4 },
+  inferno:  { duration:1.90, delay:0, interval:0.40, count:5 },
+  orbital:  { duration:1.25, delay:0, interval:0.50, count:3 },
+  emp:      { duration:2.50, delay:0, interval:0, count:1 },
+  vortex:   { duration:2.10, delay:0, interval:1.80, count:2 },
+  barrage:  { duration:1.15, delay:0, interval:0.45, count:3 },
+  storm:    { duration:0.70, delay:0, interval:0.26, count:3 },
+  cross:    { duration:0.95, delay:0, interval:0.24, count:4 },
 };
 const distance = (a,b) => Math.hypot(a.x-b.x, a.y-b.y, a.z-b.z);
 const levels = [
@@ -80,7 +87,8 @@ export class Simulation {
       fireCd:0, target:null, missileTarget:null,
       specialCd:0, specialMax:9, specialLeft:0, charge:0,
     };
-    this.barrel = 1;
+    this.barrel = this.pylon = 1;
+    this.jamUntil = 0;
     this.enemies = [];
     this.shots = [];
     this.rocks = [];
@@ -347,19 +355,6 @@ export class Simulation {
     this.barrel *= -1;
   }
 
-  launch(target, side, pair=-1) {
-    const p = this.player, special = pair>=0;
-    const shot = {
-      id:this.nextId++, type:'missile', target, side, special, age:0,
-      weapon:special ? 'swarm' : 'missile',
-      x:p.x + 2.6*side, y:p.y-0.6, z:-2,
-      vx:side*(special ? 85-16*pair : 65), vy:special ? 30+17*pair : 28,
-      vz:-72, r:1.2, damage:special ? 42 : 128,
-    };
-    this.shots.push(shot);
-    if (!special) this.emit('missile', shot);
-  }
-
   special(activate) {
     const p = this.player, kind = this.ship.special, spec = abilities[kind];
     if (activate && !p.specialCd && this.enemies.length) {
@@ -372,25 +367,68 @@ export class Simulation {
     if (!p.specialLeft) return;
     const age = spec.duration - p.specialLeft;
     p.charge = age < spec.delay ? age/spec.delay : 0;
-    if (!this.enemies.length || age+1e-8 < spec.delay + this.pulses*spec.interval) return;
-    const muzzle = {x:p.x,y:p.y,z:-5};
+    if (this.pulses>=spec.count || age+1e-8 < spec.delay+this.pulses*spec.interval) return;
+    const index=this.pulses++;
     const target = this.enemies.find(e=>e.id===this.focus)
       || this.enemies.find(e=>e.id===p.missileTarget) || this.enemies[0];
-    this.focus = target.id;
-    if (kind === 'beam') {
-      this.ray(kind,muzzle,target,0.1);
-      this.hit(target,17,kind);
-    } else if (kind === 'storm') {
-      this.chain(muzzle,target,true);
-    } else if (this.pulses < 4) {
-      const enemies = this.enemies.slice().sort((a,b) => a.x-b.x);
-      for (const side of [-1,1]) {
-        const index = this.pulses % enemies.length;
-        const e = enemies[side < 0 ? index : enemies.length-1-index];
-        this.launch(e.id,side,this.pulses);
+    if (target) this.focus = target.id;
+    const effect = ({x,y,z},r,life) => {
+      this.events.push({type:'ability',kind,index,x,y,z,r,life});
+    };
+
+    // Unlike a tracking beam, both area attacks reserve a fixed point.
+    // The blast still occurs if the original lock has already been killed.
+    if (kind==='inferno') {
+      if (!index) this.burn={x:target.x,y:target.y,z:target.z};
+      effect(this.burn,32,0.55);
+      for (const e of this.enemies.slice()) {
+        if (distance(e,this.burn)<=32+e.r) this.hit(e,54,kind);
+      }
+    } else if (kind==='vortex') {
+      if (!index) {
+        this.vortex={x:target.x,y:target.y,z:Math.max(-116,target.z),stored:0};
+        effect(this.vortex,62,1.8);
+      } else {
+        const center=this.vortex;
+        this.vortex=null;
+        effect(center,62,0.55);
+        this.shots=this.shots.filter(s=>s.type!=='enemy' || distance(s,center)>62);
+        for (const e of this.enemies.slice()) {
+          if (distance(e,center)<=62+e.r) {
+            this.hit(e,(e===target ? 204 : 86)+Math.min(48,center.stored*8),kind);
+          }
+        }
+      }
+    } else if (target) {
+      const muzzle = {x:p.x,y:p.y,z:-5};
+      if (kind==='beam') {
+        this.ray(kind,muzzle,target,0.1);
+        this.hit(target,17,kind);
+      } else if (kind==='storm') {
+        this.chain(muzzle,target,true);
+      } else if (kind==='swarm' || kind==='barrage') {
+        salvo(this,kind,index);
+      } else if (kind==='orbital') {
+        effect(target,12,0.36);
+        this.hit(target,108,kind);
+      } else if (kind==='emp') {
+        effect({x:p.x,y:p.y,z:-45},230,1.4);
+        this.shots=this.shots.filter(s=>s.type!=='enemy');
+        this.jamUntil=this.time+spec.duration;
+        for (const e of this.enemies.slice()) {
+          e.lances=null;
+          e.windup=0;
+          this.hit(e,e.type==='boss' ? 158 : 78,kind);
+        }
+      } else if (kind==='cross') {
+        effect(target,28,0.48);
+        const slope=index%2 ? -1 : 1;
+        for (const e of this.enemies.slice()) {
+          const offset=Math.abs((e.y-target.y)-slope*(e.x-target.x));
+          if (distance(e,target)<=28+e.r && offset<e.r+5) this.hit(e,79,kind);
+        }
       }
     }
-    this.pulses++;
   }
 
   shoot(input) {
@@ -398,7 +436,7 @@ export class Simulation {
     this.special(input.special);
     if (input.fire && !p.fireCd) this.primary();
     if (input.missile && !p.missileCd && p.missiles && p.missileTarget !== null) {
-      this.launch(p.missileTarget,p.missiles % 2 ? 1 : -1);
+      fireMissile(this);
       p.missiles--;
       p.missileCd = 0.7;
       if (!p.reload) p.reload = p.reloadTime;
@@ -565,26 +603,30 @@ export class Simulation {
     for (let i=this.shots.length-1; i>=0; i--) {
       const s = this.shots[i];
       s.age = (s.age || 0) + dt;
-      if (s.type === 'enemy') this.guideEnemyShot(s,dt);
       if (s.type === 'missile') {
-        let e = this.enemies.find(o => o.id === s.target && o.z < s.z);
-        if (!e) {
-          // A pulse can destroy the lock while a slower missile is still in
-          // flight. Transfer only to a ship inside the forward seeker cone.
-          e = this.enemies.find(o => Math.hypot(s.x-o.x, s.y-o.y) < (s.z-o.z)*0.6);
-          if (e) s.target = e.id;
-        }
-        // Clear the wing first, then bend onto the target and tighten the
-        // turn as the seeker closes in. Swarm rockets fan out further.
-        if (s.age > (s.special ? 0.19 : 0.13)) {
-          s.vz = approach(s.vz, -195, 4, dt);
-          if (e) {
-            const eta = Math.max(0.025, (e.z-s.z)/s.vz);
-            const turn = clamp(5/eta, 8, 45);
-            s.vx = approach(s.vx, (e.x-s.x)/eta + e.vx, turn, dt);
-            s.vy = approach(s.vy, (e.y-s.y)/eta + e.vy, turn, dt);
+        if (advanceMissile(this,s,dt,intersects)) this.shots.splice(i,1);
+        continue;
+      }
+      if (s.type === 'enemy') {
+        // A captured bomb cannot split, and a guided shot cannot steer
+        // itself back out of the vortex. Weather and rocks are unaffected.
+        const c=this.vortex;
+        if (c && distance(s,c)<=62) {
+          const dx=c.x-s.x, dy=c.y-s.y;
+          if (distance(s,c)<3) {
+            c.stored++;
+            this.shots.splice(i,1);
+          } else {
+            s.vx=5*dx-4*dy;
+            s.vy=5*dy+4*dx;
+            s.vz=5*(c.z-s.z);
+            s.x+=s.vx*dt;
+            s.y+=s.vy*dt;
+            s.z+=s.vz*dt;
           }
+          continue;
         }
+        this.guideEnemyShot(s,dt);
       }
       s.x += s.vx*dt;
       s.y += s.vy*dt;
@@ -676,6 +718,7 @@ export class Simulation {
     for (const e of this.enemies) {
       this.path(e, dt);
       e.flash = Math.max(0, e.flash - dt*12);
+      if (this.time < this.jamUntil) continue;
       e.cd -= dt;
       if (e.cd <= 0) this.barrage(e);
       e.windup = Math.max(0, 1 - e.cd/0.52);

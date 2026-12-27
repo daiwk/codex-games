@@ -1,3 +1,5 @@
+import {createRocketry} from './rocketry.js';
+import {createAbilities} from './abilities.js';
 import * as T from 'three';
 import {createWeather} from './weather.js';
 import {ships} from './arsenal.js';
@@ -89,13 +91,17 @@ function basis(a,b){
 
 export function createOrdnance(world,root){
   const {line,flare,finish}=ribbons(root,world.camera);
-  const weather=createWeather(world,root,{line,flare,electricArc});
+  const paint={line,flare,electricArc};
+  const weather=createWeather(world,root,paint);
+  const rockets=createRocketry(root,paint);
+  const abilities=createAbilities(root,paint);
   const engine=new T.PointLight(cold,0,17),impact=new T.PointLight(warm,0,52);
   world.scene.add(engine,impact);
   const rays=[],trails=new Map(),samples=[];
   const mounts=[new V(),new V()],center=new V(),aux=new V(),branch=new V();
   let fire=0,burst=0,side=0;
   function trigger(e){
+    abilities.trigger(e);
     if(e.type==='ray'){
       if(e.kind==='beam'){
         const running=rays.findIndex(r=>r.kind==='beam');
@@ -120,14 +126,15 @@ export function createOrdnance(world,root){
     }
   }
   function tick(dt,g){
+    rockets.tick(dt,g);abilities.tick(dt);
     fire=max(0,fire-9*dt);burst=max(0,burst-1.6*dt);
     impact.intensity*=Math.exp(-dt*7);
     for(let i=rays.length-1;i>=0;i--)if((rays[i].age+=dt)>=rays[i].life)rays.splice(i,1);
     // Sample on simulation ticks, even when rendering is slower than flight.
     for(const s of g.shots){
-      if(s.type!=='missile'&&s.weapon!=='plasma')continue;
+      if(s.weapon!=='plasma')continue;
       let path=trails.get(s.id);
-      if(!path)trails.set(s.id,path={points:[],plasma:s.weapon==='plasma',special:s.special});
+      if(!path)trails.set(s.id,path={points:[]});
       const sample=samples.pop()||new V();
       sample.set(s.x,s.y,s.z);sample.age=0;path.points.push(sample);
     }
@@ -234,6 +241,7 @@ export function createOrdnance(world,root){
   }
   function draw(g,lens){
     weather.draw(g);
+    rockets.draw(g);
     const p=g.player,t=g.time,ship=ships[g.craft],color=ship.color;
     const q=world.orientation(),tips=world.muzzles();
     for(let i=0;i<2;i++){
@@ -261,18 +269,17 @@ export function createOrdnance(world,root){
         }
       }
     }
-    for(const {points,plasma,special} of trails.values()){
-      const col=plasma?0xcc54ff:special?0xffbc5a:0x63c7ff;
+    for(const {points} of trails.values()){
       for(let i=1;i<points.length;i++){
         const a=points[i-1],b=points[i];
         const k=max(0,1-b.age/.47);
-        line(a,b,(plasma?1.85:.56)*(.6+.6*k),col,k*k*1.12,k*k*1.2);
-        if(!plasma)line(a,b,1.26+2.75*(1-k),0x9cb2cc,k*.17,k*.17);
+        line(a,b,1.85*(.6+.6*k),0xcc54ff,k*k*1.12,k*k*1.2);
       }
     }
     for(const s of g.shots){
-      const enemy=s.type==='enemy',missile=s.type==='missile',plasma=s.weapon==='plasma';
-      const col=enemy?[0xff300e,0xff8015,0xd152ff][g.stage]:missile?(s.special?0xffad32:cold):color;
+      if(s.type==='missile')continue;
+      const enemy=s.type==='enemy';
+      const col=enemy?[0xff300e,0xff8015,0xd152ff][g.stage]:color;
       tip.set(s.x,s.y,s.z);
       direction.set(s.vx,s.vy,s.vz).normalize();
       if(enemy && s.weapon==='bomb'){
@@ -302,17 +309,15 @@ export function createOrdnance(world,root){
         flare(tip,3.5,col,1.32);
         continue;
       }
-      if(missile||plasma){
-        flare(tip,plasma?6:3.7,col,1.55);
-        flare(tip,plasma?7:3.3,col,1.18,.115);
-        if(plasma){
-          basis(origin.copy(tip).sub(direction),tip);
-          ring(tip,1.12+.19*sin(42*t),color,1.08,.46);
-          for(let i=0;i<5;i++){
-            const a=i*1.257+t*11;
-            aux.copy(tip).addScaledVector(right,cos(a)*1.65).addScaledVector(top,sin(a)*1.65);
-            flare(aux,.66,color,1.56);
-          }
+      if(s.weapon==='plasma'){
+        flare(tip,6,col,1.55);
+        flare(tip,7,col,1.18,.115);
+        basis(origin.copy(tip).sub(direction),tip);
+        ring(tip,1.12+.19*sin(42*t),color,1.08,.46);
+        for(let i=0;i<5;i++){
+          const a=i*1.257+t*11;
+          aux.copy(tip).addScaledVector(right,cos(a)*1.65).addScaledVector(top,sin(a)*1.65);
+          flare(aux,.66,color,1.56);
         }
         continue;
       }
@@ -332,10 +337,19 @@ export function createOrdnance(world,root){
       line(origin,tip,w,col,.26,1.83);
       flare(tip,w*3.3,col,1.22);
     }
+    abilities.draw(g,lens);
+    if(g.jamUntil>t){
+      for(const e of g.enemies){
+        const x=e.x,y=e.y,z=e.z+e.r*.7,r=e.r*.76;
+        origin.set(x-r,y+sin(t*14)*r*.6,z);
+        tip.set(x+r,y+cos(t*11)*r*.74,z);
+        electricArc(origin,tip,.43,0x37ffbd,1.15,Math.floor(t*24)+e.id);
+      }
+    }
     for(const r of rays)drawRay(r,t,color,lens);
     finish();
   }
   return {trigger,tick,draw,reset(){
-    weather.reset();rays.length=0;trails.clear();side=fire=burst=0;engine.intensity=impact.intensity=0;
+    rockets.reset();abilities.reset();weather.reset();rays.length=0;trails.clear();side=fire=burst=0;engine.intensity=impact.intensity=0;
   }};
 }

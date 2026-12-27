@@ -1,7 +1,15 @@
 {
+  "abilities.js": {
+    "bytes": 10924,
+    "sha256": "5ef3bc766cfc17ae1c4660e106b419b809220c5c942ab6a6870c856fbe3a6cc3"
+  },
+  "armory.js": {
+    "bytes": 1739,
+    "sha256": "981b123b57421d04c4dffbe81e3b8309f3989242bc49e57055c04728d1d65683"
+  },
   "arsenal.js": {
-    "bytes": 1821,
-    "sha256": "40cec4f565743fbf0a18f6fd3331b4616631385902e8ae2f62bd5ae4e78e62ee"
+    "bytes": 2357,
+    "sha256": "809c00d65028e5e91b3a7a8b71841cef76817d075771bf4af856e588760589d4"
   },
   "assets/earth.webp": {
     "bytes": 353866,
@@ -36,16 +44,16 @@
     "sha256": "5aa5b6b1a72f3555dee3b28235cd22b16fd5a7b8e6243714b777a5eeab546c71"
   },
   "audio.js": {
-    "bytes": 13344,
-    "sha256": "0177e94e5929da3a367bdf3baaff9e4847b3b9dcf29568036cdd572b8b1fca25"
+    "bytes": 22564,
+    "sha256": "3abee507e14033f46900b4eb1b48b2b4068b02078bf9692b65adba0ffafe08ac"
   },
   "blasts.js": {
-    "bytes": 13902,
-    "sha256": "a53fb64278ae0c03f4456ee2171efefc973215d6d5ae0966ee5c7eadead59f00"
+    "bytes": 14437,
+    "sha256": "50726728624b62a1538b3ee306a711d616232fd8fd6e4edf6569c3efeb2fdd0c"
   },
   "effects.js": {
-    "bytes": 6742,
-    "sha256": "8f01c7e64bfa3b3e6cc68b9e18cda374a1ab90278a89a3901be83e4bb66e8109"
+    "bytes": 6763,
+    "sha256": "70f4c0246a73abe24052a3716eff5231b9e1f246a8586b364e1509f6b4b8f8c8"
   },
   "fighter.js": {
     "bytes": 42969,
@@ -55,41 +63,53 @@
     "bytes": 28973,
     "sha256": "6e112addc02bdfaf83524d17b27fa9b5d94006169b33829b45b1f163f6b64446"
   },
+  "guidance.js": {
+    "bytes": 6986,
+    "sha256": "7e954ae9c13bce44adfcc59a7eb8c45183d8e6533a41ec5a3350d9755682e73e"
+  },
   "hud.js": {
-    "bytes": 6712,
-    "sha256": "4af160b4ff086adb7545109cdcd7500c3f586673bb124acc7852c30e64351ff0"
+    "bytes": 6821,
+    "sha256": "194760e76f8f4df4151ab86a1008ec8fb9c77c2b4b705a393288904619b53cd8"
   },
   "hull.js": {
     "bytes": 15165,
     "sha256": "204240f0feb715bc5f71ccc8e58823221b43052a1ac531b2339bd3649d5fbad8"
   },
   "index.html": {
-    "bytes": 9819,
-    "sha256": "2a95b76626272a85d77ff7c95dbef94eb136e2168574eff70a593ec22e466058"
+    "bytes": 11424,
+    "sha256": "be8a2aaade3abd44bb6011f2dd6f5d0362317d792d2172577276b8f3d0c029b8"
   },
   "main.js": {
-    "bytes": 14976,
-    "sha256": "0107d53d18610384d644f0a01624be5948c6eb78255aabe43c2b78d8d99b1bac"
+    "bytes": 16076,
+    "sha256": "1382986a37f3261b9f2a8f2e699a6fd20f5a24a5e8a435eab7f3f7102ac61b31"
+  },
+  "missiles.js": {
+    "bytes": 18191,
+    "sha256": "46e47e84dca569fca5ff5e22aa813b243ea4408e225eafb2aa94a1639b9fffd0"
   },
   "ordnance.js": {
-    "bytes": 13476,
-    "sha256": "393f65eeabed65ba3d6358f66d2e803b275269d08aa40deb68b5259464f13386"
+    "bytes": 13786,
+    "sha256": "c1587c9847de70e565423e85801643a11d2d119853f3ce33ede0a6fcc66b4ee0"
+  },
+  "rocketry.js": {
+    "bytes": 7322,
+    "sha256": "4c942e27e0bf6fd00a1fd40d4577b90040544a25288610b9406919eaa30c3179"
   },
   "sectors.js": {
     "bytes": 3046,
     "sha256": "7f5ab84369a309e8c9bb6ff6eae1bd9273be207ded043006f2b9e829cac82525"
   },
   "sim.js": {
-    "bytes": 26669,
-    "sha256": "2e7ee0a81c628e950262d2f37e63a991a3e4696be0c4ec0d2e06495f4452b134"
+    "bytes": 28210,
+    "sha256": "33ad1d15da7278b4e2a7e0b112b1dfc90f1e0629af2ff91e35c33d4a64f71f70"
   },
   "space.js": {
-    "bytes": 10997,
-    "sha256": "1b931dda72bfc0c539e723531fa587cfea4d9665868e92e5b836dc0120170587"
+    "bytes": 11233,
+    "sha256": "5eac8a3170fd142ab86758343f71f90cff50b54db30a08b1b4577c51d7a8e8be"
   },
   "style.css": {
-    "bytes": 23618,
-    "sha256": "bc4f8d859118261e89c9cd0b06b331bb3ce29cf40c1325141e0891c998416d93"
+    "bytes": 26839,
+    "sha256": "8e254dae5fde6349ad88ec2ee5d2e2aba1d798972349710dee9ec54d2e6eef86"
   },
   "vendor/BufferGeometryUtils.js": {
     "bytes": 37621,

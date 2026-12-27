@@ -7,7 +7,11 @@ const ember = [1,.42,.09];
 const palette = {
   pulse:[.19,.82,1], rapid:[.54,.46,1], scatter:[1,.24,.046], rail:[1,.66,.12],
   arc:[.08,1,.64], plasma:[.79,.21,1], beam:[.22,1,1], storm:[.51,.76,1],
-  missile:[1,.54,.08], swarm:[1,.63,.14]
+  missile:[1,.54,.08], swarm:[1,.63,.14], barrage:[1,.44,.08],
+  twin:[.29,.88,1],viper:[.62,.4,1],torpedo:[1,.23,.04],sabre:[1,.74,.24],
+  volt:[.19,1,.74],warp:[.82,.26,1],cluster:[.65,1,.28],helix:[1,.79,.27],
+  razor:[1,.1,.27],inferno:[1,.36,.05],orbital:[1,.72,.19],emp:[.16,1,.79],
+  vortex:[.68,.25,1],cross:[1,.1,.28]
 };
 const tau = Math.PI*2;
 const {sin,cos,min,max,sqrt} = Math;
@@ -251,6 +255,12 @@ export function createBlasts(root) {
   }
 
   function trigger(e) {
+    if(e.type==='detonate'){
+      const heavy=e.kind==='torpedo'||e.kind==='barrage';
+      const r=heavy?(e.special?5.6:8.5):e.special?2.42:4.4;
+      spawn(e.id,e.x,e.y,e.z,r,heavy?.85:.59,palette[e.kind]||ember,!heavy,true);
+      return;
+    }
     if(e.type==='hit'){
       const strong=e.value>=45 || e.weapon==='rail' || e.weapon==='missile';
       // Twin lasers and the pellets of a shotgun arrive as a single impact.

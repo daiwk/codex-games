@@ -39,6 +39,15 @@
 <symbol id="rocket" viewBox="0 0 24 24"><path d="M6 13L16 3l6-1-1 6-10 10-5-5ZM8 11H4L1 14h6m6 2v6l3-3v-6M7 17l-5 5M16 6l2 2"/></symbol>
 <symbol id="bolt" viewBox="0 0 24 24"><path d="M14 2 4 14h7l-1 8 10-12h-7z"/></symbol>
 <symbol id="matrix" viewBox="0 0 24 24"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/></symbol>
+<symbol id="beam" viewBox="0 0 24 24"><path d="m3 17 15-14-2 6 5-1L7 21l2-5z"/></symbol>
+<symbol id="swarm" viewBox="0 0 24 24"><path d="M12 21V4m-4 5 4-6 4 6M7 20 3 10l5 3m9 7 4-10-5 3"/></symbol>
+<symbol id="inferno" viewBox="0 0 24 24"><path d="M9 2c1 7-5 6-5 12a8 8 0 1 0 16 0c0-3-1-5-4-7 0 3-1 4-2 4 0-4-1-7-5-9Zm3 11c5 6 2 8 0 8s-5-2 0-8Z"/></symbol>
+<symbol id="orbital" viewBox="0 0 24 24"><ellipse cx="12" cy="17" rx="10" ry="4"/><path d="M12 2v15M9 4v7m6-7v7"/></symbol>
+<symbol id="emp" viewBox="0 0 24 24"><circle cx="12" cy="12" r="2"/><path d="M8 7a6 6 0 0 0 0 10M16 7a6 6 0 0 1 0 10M5 4a10 10 0 0 0 0 16M19 4a10 10 0 0 1 0 16"/></symbol>
+<symbol id="vortex" viewBox="0 0 24 24"><circle cx="12" cy="12" r="5"/><ellipse cx="12" cy="12" rx="11" ry="3" transform="rotate(-26 12 12)"/><path d="M5 9a8 8 0 0 1 10-5m4 11a8 8 0 0 1-10 5"/></symbol>
+<symbol id="barrage" viewBox="0 0 24 24"><path d="M5 4v13l-2-2m2 2 2-2m5-8v14l-2-2m2 2 2-2m5-15v13l-2-2m2 2 2-2"/></symbol>
+<symbol id="storm" viewBox="0 0 24 24"><path d="M6 5a9 9 0 0 0 0 14M18 5a9 9 0 0 1 0 14M14 2 7 13h5l-2 9 7-11h-5z"/></symbol>
+<symbol id="cross" viewBox="0 0 24 24"><path d="M3 3 20 17l1 4-4-1L3 3Zm12 5 6-5-5 7M9 15l-6 6 4-7"/></symbol>
 <symbol id="power" viewBox="0 0 24 24"><path d="m12 1 10 6v10l-10 6-10-6V7zM12 5l-5 8h5v6l5-9h-5z"/></symbol>
 </defs></svg>
 <div id="shade"></div>
@@ -82,6 +91,13 @@
    <button id="craft" title="切换战机 V"><span id="callsign"></span><span id="role"></span></button>
    <button id="next" title="下一架" aria-label="下一架"><svg><use href="#arr"/></svg></button>
   </div>
+  <div id="payload">
+   <div id="munition" aria-hidden="true"></div>
+   <div class="pairing">
+    <div><kbd>K</kbd><strong id="kName"></strong><small id="kEffect"></small></div>
+    <div><kbd>L</kbd><strong id="lName"></strong><small id="lEffect"></small></div>
+   </div>
+  </div>
   <div id="actions">
    <button id="browse" title="战机库 G" aria-expanded="false" aria-controls="hangar"><svg><use href="#matrix"/></svg><span></span></button>
    <button id="start" class="primary" title="开始作战 Enter">开始作战<svg viewBox="0 0 34 24"><path d="M1 1h8l10 11L9 23H1l10-11zM15 1h8l10 11-10 11h-8l10-11z"/></svg></button>
@@ -102,11 +118,11 @@
   <div><svg><use href="#hull"/></svg>机体<span id="hullValue"></span></div><div class="meter"><i id="hullBar"></i></div>
  </div>
  <div class="gauges right">
-  <div><svg><use href="#rocket"/></svg>导弹 <kbd>K</kbd><span id="ammo"></span></div><div class="meter"><i id="reload"></i></div>
+  <div><svg><use href="#rocket"/></svg><b id="rocketName">导弹</b> <kbd>K</kbd><span id="ammo"></span></div><div class="meter"><i id="reload"></i></div>
   <div><svg><use href="#bolt"/></svg>加力 <kbd>Shift</kbd><span id="speed"></span></div><div class="meter"><i id="energy"></i></div>
  </div>
  <div id="combatSkills"><span id="gunKey"><kbd>J</kbd><span id="gun"></span></span>
-  <button id="special" data-action="special"><svg><use href="#power"/></svg><span id="ultimate"></span><kbd>L</kbd><b></b><i></i></button>
+  <button id="special" data-action="special"><svg><use id="powerIcon" href="#power"/></svg><span id="ultimate"></span><kbd>L</kbd><b></b><i></i></button>
   <span id="rollState"></span></div>
  <div id="touch">
   <div id="stick"><i></i></div>
@@ -123,15 +139,15 @@
    <p>战机自动前进，移动准星锁定目标并开火。击退四波舰队，摧毁旗舰。旗舰耐久降至一半时会改变攻击方式。</p>
    <div class="keymap">
     <div><kbd>W A S D</kbd>或方向键移动</div><div><kbd>J</kbd>或左键连射</div>
-    <div><kbd>Shift</kbd>加力推进</div><div><kbd>K</kbd>或右键导弹</div>
+    <div><kbd>Shift</kbd>加力推进</div><div><kbd>K</kbd>或右键发射专属导弹</div>
     <div><kbd>空格</kbd>翻滚闪避</div><div><kbd>C</kbd>切换镜头</div>
-    <div><kbd>L</kbd>特殊攻击</div><div><kbd>G</kbd>战机库</div>
+    <div><kbd>L</kbd>专属大招</div><div><kbd>G</kbd>战机库</div>
     <div><kbd>R</kbd>重新出击</div><div><kbd>Esc</kbd>暂停 / 返回</div>
     <div><kbd>1 2 3</kbd>选择任务</div><div><kbd>V / Q</kbd>换机 / 难度</div>
     <div><kbd>F / M</kbd>全屏 / 静音</div><div><kbd>H</kbd>隐藏仪表</div>
    </div>
    <p class="touch-help">左手拖动摇杆控制方向，右手按住开火，点亮色技能键释放特殊攻击。横屏视野更好。</p>
-   <p>环境伤害可穿透护盾。倒计时结束前离开雷圈、横移避开沙墙、升降躲过冰带。翻滚期间可免伤，绿色补给可修复战机。导弹自动补充，特殊攻击冷却 9 秒。</p>
+   <p>环境伤害可穿透护盾。倒计时结束前离开雷圈、横移避开沙墙、升降躲过冰带。翻滚期间可免伤，绿色补给可修复战机。每架战机的导弹和大招不同，可在战机库查看。导弹自动补充，大招冷却 9 秒。</p>
   </div>
   <div class="choices">
    <button id="accept" class="primary"></button><button id="retry">重试</button><button id="back">返回机库</button>
