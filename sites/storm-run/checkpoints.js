@@ -171,7 +171,7 @@ export function createCheckpoints(scene,track){
 
   let route;
   return function update(g,camera){
-    root.visible=['race','paused','finish'].includes(g.mode);
+    root.visible=['race','paused','replay','finish'].includes(g.mode);
     if(!root.visible)return;
     const front=g.s+400,back=g.s-150;
     for(const [gate,item] of active){

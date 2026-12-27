@@ -165,7 +165,8 @@ export class Sound {
     // Save scalar copies: the simulation mutates the same opponent objects.
     const rivals = opponents.map(o => o.shotsFired);
     this.counters = {shotsFired, hits, taken, bonuses, bumps, elapsed, rivals,
-      scans, burst, burstTime, escapes};
+      scans, burst, burstTime, escapes, driftScore:g.driftScore, stormHits:g.stormHits,
+      finale:g.finale?.kind, age:g.finale?.age||0};
     if (!prev) return;
 
     // A slow frame can contain several physics steps. Play one fresh cue per
@@ -175,6 +176,28 @@ export class Sound {
       this.lastCue[key] = now;
       return true;
     };
+    if (g.driftScore > (prev.driftScore||0)) {
+      this.burst('bandpass', 1350, 1.8, .39, .015, .25, 0, 340);
+      this.burst('lowpass', 330, 2, .86, .031, .27, .048, 78);
+    }
+    if (g.stormHits > (prev.stormHits||0)) {
+      this.hit();
+      if(g.harm==='雷击')this.burst('bandpass', 4200, 1.8, .52, .004, .33, 0, 420);
+    }
+    if(g.finale?.kind==='wreck'){
+      if(!prev.finale)this.hit();
+      for(const bounce of [1.24,1.92,2.32])if(g.finale.age>=bounce&&prev.age<bounce){
+        this.hit();
+        this.burst('bandpass', 2320, .82, .65/bounce, .01, .47, 0, 520);
+      }
+    }
+    if(g.finale?.kind==='podium'&&!prev.finale){
+      // Air cannons on both shoulders, followed by falling foil.
+      for(const delay of [.03,.88]){
+        this.burst('lowpass', 450, 2.3, 1.2, .008, .31, delay, 67);
+        this.burst('bandpass', 3800, .94, .29, .06, .72, delay, 940);
+      }
+    }
     if (shotsFired > prev.shotsFired && ready('fire', .071)) {
       this.burst('bandpass', 1950 + Math.random()*300, 1.2, .48, .002, .148, 0, 420);
       this.burst('lowpass', 315, 3.1, .86, .005, .2, 0, 126);

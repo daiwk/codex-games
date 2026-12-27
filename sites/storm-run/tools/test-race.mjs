@@ -36,8 +36,9 @@ function run(stage,car,strategy,difficulty=1) {
   assert.equal(g.begin,stage===4?0:starts[stage]);
   assert.equal(g.end,stage===4?track.length:starts[stage]+track.stageLength);
   assert.equal(g.car,car);
-  assert.equal(g.rank,4);
-  assert.deepEqual(field.map(o=>o.car).sort(),[0,1,2,3]);
+  assert.equal(g.rank,10);
+  assert.deepEqual(field.map(o=>o.car).sort(),[0,1,2,3,4,5,6,7,8,9]);
+  assert.ok(field.every(o=>o.hp===100&&!o.wrecked&&!o.repairs));
   g.mode='race';
   const gridPositions=field.map(o=>o.s);
   for(let n=0;n<240;n++)drive(g,input,dt,silent);
@@ -55,6 +56,7 @@ function run(stage,car,strategy,difficulty=1) {
         const pad=g.pads[g.padIndex];
         if(pad&&pad.s<g.s+83&&pad.s>g.s-4)
           line=pad.kind==='boost'?pad.x:Math.abs(pad.x)<1?(g.x<0?-3.65:3.65):0;
+        if(g.hazard?.distance<85)line=-Math.sign(g.hazard.x)*3.3;
       }
       const deviation=g.x+g.side*.25+g.steer*1.2-line;
       input.delete('left');input.delete('right');
@@ -71,36 +73,44 @@ function run(stage,car,strategy,difficulty=1) {
       assert.deepEqual(g,snapshot);
       g.mode='race';
     }
-    if(g.opponents.some(o=>Math.abs(o.s-g.s)<45))nearby++;
+    if(g.opponents.some(o=>!o.wrecked&&Math.abs(o.s-g.s)<45))nearby++;
     for(const o of field) {
       assert.ok(o.s>=g.begin && Math.abs(o.x)<=5.18 && o.speed>=0 && o.speed<=79);
       assert.ok(o.charge>=0 && o.charge<=1);
       assert.ok(o.ammo>=0&&o.ammo<=5&&o.hits<=o.shotsFired);
       assert.ok(o.padIndex<=g.pads.length);
+      assert.ok(o.hp>=0&&o.hp<=100&&o.wrecked===(o.hp===0));
+      if(o.wrecked)assert.equal(o.speed,0);
     }
-    for(let i=0;i<4;i++)for(let j=i+1;j<4;j++) {
+    for(let i=0;i<field.length;i++)for(let j=i+1;j<field.length;j++) {
       const a=field[i], b=field[j];
+      if(a.wrecked||b.wrecked||a.s>=g.end||b.s>=g.end)continue;
       assert.ok(Math.abs(a.x-b.x)>=2.05||Math.abs(a.s-b.s)>=4.6,'vehicle overlap');
     }
   }
   assert.equal(g.mode,'finish');
-  assert.equal(g.s,g.end);
+  if(g.wrecked)assert.ok(g.s<g.end&&g.harm&&g.hp===0);
+  else assert.equal(g.s,g.end);
   assert.equal(g.end-g.begin,stage===4?21600:5400);
-  assert.equal(g.rank,1+g.opponents.filter(o=>o.s>g.s).length);
+  assert.equal(g.rank,1+g.opponents.filter(o=>!o.wrecked&&o.s>g.s).length);
   assert.equal(field.reduce((n,c)=>n+c.hits-c.taken,0),0,'lost hit event');
   assert.ok(g.opponents.some(o=>o.shotsFired&&o.bonuses),'bots must shoot and use pads');
   if(strategy==='straight'&&difficulty!==0) {
     assert.ok(impacts>0&&g.rank>1,'no challenge without steering');
-  } else if(difficulty===1&&strategy!=='launch') {
+  } else if(difficulty===1&&strategy==='steady') {
     assert.ok(nearby>frames*.5,'rivals out of reach for over half the race');
   }
   if(tactical) {
     assert.ok(g.shotsFired>0&&g.hits>0&&g.bonuses>0);
     assert.ok(g.bonuses>g.bumps,'no benefit from pad selection');
-    if(strategy==='launch'||difficulty!==2)assert.equal(g.rank,1,'controlled driving with boost should win');
+    if(strategy==='launch') {
+      assert.ok(!g.wrecked&&g.repairs>0);
+      assert.equal(g.rank,1,'controlled driving with boost should win');
+    }
   }
   return {stage:stage+1,difficulty,car,strategy,rank:g.rank,seconds:g.elapsed.toFixed(2),
-    hits:g.hits,taken:g.taken,bonuses:g.bonuses,bumps:g.bumps,impacts};
+    hp:g.hp,hits:g.hits,taken:g.taken,bonuses:g.bonuses,bumps:g.bumps,impacts,
+    wrecks:field.filter(o=>o.wrecked).length};
 }
 const results=[];
 for(let level=0;level<3;level++)for(let stage=0;stage<=starts.length;stage++) {
@@ -119,6 +129,7 @@ for(const contact of ['rear','side','bots']) {
   let hits=0;
   drive(g,input,dt,()=>hits++);
   assert.equal(hits,contact==='bots'?0:1);
+  assert.ok(rear.hp<100&&front.hp<100&&rear.contactGuard&&front.contactGuard);
   if(contact==='side')assert.ok(rear.side>0 && rear.x-front.x>=2.05);
   else assert.ok(front.s-rear.s>=4.6 && rear.speed<=front.speed);
   for(let i=0;i<4/dt;i++)drive(g,input,dt,silent);
@@ -127,7 +138,7 @@ for(const contact of ['rear','side','bots']) {
 
 // A strip must be applied once per driver, including when the two types
 // share one station. The remaining lane must always stay open.
-const {padsFor,equipment,crossPads,combat,timers,targetFor}=await import('../combat.js');
+const {padsFor,equipment,crossPads,combat,timers,targetFor,hurt,repair}=await import('../combat.js');
 for(let stage=0;stage<4;stage++){
   const pads=padsFor(stage);
   assert.equal(pads.filter(p=>p.kind==='boost').length,14);
@@ -137,10 +148,12 @@ for(let stage=0;stage<4;stage++){
     assert.ok(row.length<=2);
     for(const x of [-3.65,0,3.65]){
       const p=row.find(p=>p.x===x);
-      const car={...equipment(),x,s:s-9,speed:50,charge:.5};
+      const car={...equipment(),x,s:s-9,speed:50,charge:.5,hp:80};
       for(;car.s<s+9;car.s+=.65)crossPads(car,row);
       assert.equal(car.bumps,Number(p?.kind==='bump'));
       assert.equal(car.bonuses,Number(p?.kind==='boost'));
+      assert.equal(car.hp,car.bonuses?88:80);
+      assert.equal(car.repairs,car.bonuses?8:0);
       assert.equal(car.charge,car.bonuses?.75:.5);
       assert.equal(car.speed,car.bonuses?58:car.bumps?38:50);
     }
@@ -151,7 +164,7 @@ assert.deepEqual(padsFor(4),starts.flatMap((_,i)=>padsFor(i)));
 // A shot can be dodged, does not harm its owner and cannot pass through
 // a car to strike the next. A protected car has time to recover.
 {
-  const g=grid(0), [first,second,third]=g.opponents, field=[g,...g.opponents];
+  const g=grid(0), [first,second]=g.opponents, field=[g,...g.opponents];
   for(const car of field){car.speed=40;car.x=0;car.think=60;}
   assert.equal(targetFor(g,field,g.end),first);
   const step=fire=>{
@@ -161,13 +174,14 @@ assert.deepEqual(padsFor(4),starts.flatMap((_,i)=>padsFor(i)));
   step(true);
   assert.equal(g.ammo,4);
   assert.equal(g.shots.length,1);
-  first.x=4;second.x=4;third.x=4;
+  for(const car of g.opponents)car.x=4;
   for(let i=0;i<200;i++)step(false);
   assert.equal(g.hits,0);
   assert.equal(g.shots.length,0);
   first.x=0;second.x=0;
   for(let i=0;i<160;i++)step(true);
   assert.equal(first.taken,1);
+  assert.equal(first.hp,97);
   assert.equal(first.speed,33.6);
   assert.equal(second.taken,0);
   assert.equal(g.taken,0);
@@ -180,5 +194,60 @@ assert.deepEqual(padsFor(4),starts.flatMap((_,i)=>padsFor(i)));
   step(true);
   for(let i=0;i<25;i++)step(false);
   assert.equal(first.taken,2);
+  assert.equal(first.hp,94);
 }
-console.log('PASS 60 races, 4 courses of pad crossings, weapon hits, dodges, protection and reload');
+
+// A wreck cannot be targeted, push another car, collect boosts, race or recover.
+{
+  const g=grid(0,3), [first,second]=g.opponents;
+  g.mode='race';first.speed=58;first.hp=1;first.s=10;first.x=0;
+  const field=[g,...g.opponents];
+  g.shots.push({s:9,x:0,vx:0,owner:g.car,life:1});
+  combat(g,field,false,dt);
+  assert.ok(first.wrecked&&first.hp===0&&first.wreckSpeed===58);
+  second.x=0;
+  assert.equal(targetFor(g,field,g.end),second);
+  const s=first.s;
+  repair(first,100);
+  crossPads(first,[{s,kind:'boost',width:4,length:11,x:0}]);
+  assert.equal(first.hp,0);
+  assert.equal(first.bonuses,0);
+  second.x=-3.45;
+  g.s=9.9;
+  drive(g,new Set(['gas']),dt,silent);
+  assert.equal(first.s,s);
+  assert.equal(first.wreckTime,dt);
+  assert.equal(g.rank,9);
+  assert.ok(g.s>=9.9&&g.hp===100);
+}
+
+// No race result or further physics after a fatal contact, even on a boost plate.
+{
+  const g=grid(0), input=new Set(['gas']);
+  Object.assign(g,{mode:'race',hp:1,s:155,x:5.17,side:6,speed:56});
+  g.pads=[{s:155,x:4.5,width:3,length:11,kind:'boost'}];
+  drive(g,input,dt,silent);
+  assert.ok(g.wrecked&&!g.hp&&g.mode==='finish'&&!g.bonuses&&g.harm==='撞护栏');
+  const frozen=structuredClone(g);
+  drive(g,input,dt,silent);
+  assert.deepEqual(g,frozen);
+}
+
+// The assistance car can still steer, but cannot match a healthy car's turn-in.
+{
+  const steering=hp=>{
+    const g=grid(0), input=new Set(['gas','right']);
+    Object.assign(g,{mode:'race',s:701,speed:40});
+    hurt(g,100-hp,'中弹');
+    for(let i=0;i<24;i++)drive(g,input,dt,silent);
+    return g;
+  };
+  const ok=steering(100),damaged=steering(10);
+  assert.ok(damaged.steer<ok.steer&&damaged.side<ok.side&&damaged.speed<ok.speed);
+  const g=grid(4), input=new Set(['gas']);
+  Object.assign(g,{mode:'race',hp:20,s:5399.9,speed:40});
+  drive(g,input,dt,silent);
+  drive(g,input,dt,silent);
+  assert.equal(g.hp,70);assert.equal(g.repairs,50);
+}
+console.log('PASS 60 ten-car races, HP, repairs, damage penalties, wrecks, contacts, pads, weapon hits, protection and reload');

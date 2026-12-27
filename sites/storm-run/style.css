@@ -242,3 +242,87 @@ body.pursued #message{top:18%}
   #keys kbd{min-width:43px;margin-right:7px}
   #combatHelp{font-size:12px}
 }
+
+/* Car integrity, contact feedback and opponents' projected health bars. */
+#integrity,#driftHUD,.rivalHP{position:fixed;pointer-events:none}
+#integrity{--life:#67f4c4;left:var(--h);bottom:calc(var(--v) + 67px);width:clamp(200px,16vw,255px);transform:skew(-7deg);background:linear-gradient(90deg,#06101de3,#0813219c);padding:9px 13px 11px;box-shadow:inset 3px 0 var(--life)}
+#integrity[data-state=low],.rivalHP[data-state=low]{--life:#ffc34d}
+#integrity[data-state=critical],.rivalHP[data-state=critical]{--life:#ff593a}
+#integrity>div:first-child{display:flex;gap:5px;align-items:center;line-height:1}
+#integrity svg{width:19px;height:19px;stroke-width:2.5;color:var(--life)}
+#integrity b{font-size:14px;font-weight:750;letter-spacing:.08em}
+#integrity strong{font:900 22px/1 Arial;margin-left:auto;color:var(--life)}
+#integrity span{font:bold 12px Arial;color:var(--life)}
+.life{margin-top:7px;height:8px;background:#ffffff40;mask-image:repeating-linear-gradient(90deg,#000 0 calc(10% - 2px),transparent calc(10% - 2px) 10%)}
+.life i,.rivalHP i{height:100%;display:block;background:var(--life);box-shadow:0 0 9px var(--life)}
+#hpEvent{position:absolute;bottom:calc(100% + 5px);left:2px;white-space:nowrap;font-size:14px;font-weight:800;text-shadow:0 1px 4px #10121b,0 0 10px #000;color:#fff}
+.rivalHP{--life:#86f6cf;width:35px;transform:translate(-50%,-100%) skew(-9deg);height:5px;box-shadow:0 0 0 1.4px #030e19b3,0 2px 5px #0008;background:#121923c9}
+.rivalHP.lock{width:50px;--life:#ff942b;height:6px}
+#target{z-index:2}
+#driftHUD{left:50%;bottom:12%;transform:translateX(-50%) skew(-8deg);padding:7px 17px 10px;text-align:center;white-space:nowrap;background:linear-gradient(90deg,transparent,#091725ea 17% 83%,transparent);color:white;min-width:clamp(174px,16vw,245px)}
+#driftHUD b{font-size:16px;letter-spacing:.05em;color:#ffcb63}
+#driftHUD span{font:900 italic 22px Arial;margin-left:12px}
+#driftHUD i{position:absolute;bottom:0;left:12%;height:3px;background:#ffb548;box-shadow:0 0 8px #ff9800;transform-origin:left;width:76%}
+#driftHUD.banked b{color:#8bf7ff}
+#driftHUD.banked i{background:#60efff;box-shadow:0 0 10px #08d8ff}
+#touch>div{display:flex;gap:5px}
+#touch [data-input=drift]{background:#1b2033cc;border-color:#ffbf75;color:#ffcd8d}
+#touch [data-input=drift]:active{background:#ff7b31;color:white}
+@media(max-width:900px),(max-height:530px){
+ #integrity{bottom:calc(var(--v) + 49px);width:163px;padding:6px 9px 8px}
+ #integrity b,#integrity span,#hpEvent{font-size:12px}
+ #integrity strong{font-size:17px}
+ #integrity svg{width:15px;height:15px}
+ .life{height:6px;margin-top:5px}
+ #driftHUD b{font-size:13px}#driftHUD span{font-size:17px}
+ #rank small{font-size:15px}
+}
+@media(pointer:coarse){
+ #integrity{bottom:calc(60px + 7vh + 62px)}
+ #driftHUD{bottom:calc(60px + 6vh)}
+}
+@media(pointer:coarse) and (max-height:530px){
+ #integrity{bottom:calc(60px + 7vh + 52px);width:147px}
+ #touch button{height:52px}
+}
+@media(max-width:599px){
+ #touch button{min-width:0;width:14.2vw;height:54px;font-size:14px;padding:0}
+ #integrity{width:145px}
+ #driftHUD{bottom:auto;top:28%} #hitText{top:36%}
+ #rank{font-size:24px}#rank small{font-size:13px}
+ .raceTop{gap:6px}#section{letter-spacing:0}
+ .rivalHP{width:24px;height:4px}.rivalHP.lock{width:34px}
+ #message{letter-spacing:.045em}
+}
+@media(max-width:375px){#rank{font-size:20px}#rank small{font-size:11px}#fire{left:calc(var(--h) + 32px)}}
+
+/* Cinematic result shot. The car stays visible opposite the scorecard. */
+body:is([data-mode=replay],[data-mode=finish]) header{display:none}
+#cinema{position:fixed;inset:0;box-shadow:inset 0 4.5vh #070c12,inset 0 -4.5vh #070c12;color:var(--tint,#ffce67)}
+#cinema>div{position:absolute;left:var(--h);bottom:16%;text-shadow:0 4px 22px #02070bd9}
+#cinema small,#cinema b{font-weight:850;letter-spacing:.2em;font-size:clamp(13px,1.16vw,21px)}
+#cinema strong{display:block;font-size:clamp(40px,6.6vw,114px);font-weight:1000;letter-spacing:.025em;line-height:1.3;color:white;transform:skewX(-10deg)}
+#cinema b{color:white;letter-spacing:.13em}
+#skip{position:absolute;right:var(--h);bottom:7%;color:white;font-size:14px;font-weight:700;padding:10px 12px;background:#08101d9e}
+#skip kbd{margin:0 0 0 8px}
+[data-mode=finish] #dialog{place-items:center start;background:linear-gradient(90deg,#050c18f7,#050b17cd 33%,transparent 73%);backdrop-filter:none}
+[data-mode=finish] section{margin-left:var(--h);width:min(46vw,580px);padding:14px 5px;text-shadow:0 2px 4px #061223b8}
+[data-mode=finish] #title{font-size:clamp(25px,3.6vw,63px);color:var(--tint);margin:12px 0 20px}
+[data-mode=finish] #summary{font-variant-numeric:tabular-nums}
+[data-mode=finish] .choices{margin:22px 7px 3px 4px}
+[data-mode=finish] .choices button{padding:3px;white-space:nowrap}
+@media(max-aspect-ratio: 104/100){
+ [data-mode=finish] #dialog{place-items:end center;background:linear-gradient(transparent 16%,#040a16d6 49%,#050c18f7)}
+ [data-mode=finish] section{margin:0 0 2vh;width:92vw;max-height:63vh}
+ [data-mode=finish] #title{font-size:clamp(25px,7vw,50px);margin:8px 0 12px}
+ [data-mode=finish] #summary{font-size:clamp(13px,1.8vh,19px);line-height:1.56}
+ #cinema>div{bottom:20%}
+}
+@media(max-height:540px){
+ [data-mode=finish] section{width:51vw;padding:5px}
+ [data-mode=finish] #summary{font-size:13px;line-height:1.45}
+ [data-mode=finish] .choices{margin-top:12px}
+ [data-mode=finish] #title{margin:5px 0 10px}
+}
+@media(pointer:coarse){#skip kbd{display:none}}
+#loader small{max-width:85vw;color:#dae9fa;font-size:14px;letter-spacing:.04em}

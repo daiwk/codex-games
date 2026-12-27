@@ -1,3 +1,4 @@
 /progress.md
 /qa/
 *.blend[0-9]*
+/dist/

@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {hazardsFor} from './storm.js';
 import {track, starts, generator, smooth, clamp, mix} from './track.js';
 
 // Alternate storm cells on either side of the road, with a calmer stretch
@@ -194,10 +195,193 @@ function lightning(scene,params) {
   };
 }
 
+// Reuse one short-range hazard rig. The closest two incident sites are
+// separated by over 400 m, so only one can be inside this draw window.
+function roadsideStorm(scene) {
+  const root=new T.Group();
+  root.name='Road weather';scene.add(root);
+  const random=generator(82586);
+  const seeds=Array.from({length:84},()=>[random(),random(),random(),random()]);
+  const temp=new T.Object3D(),col=new T.Color();
+  const alpha={transparent:true,depthWrite:false};
+  const additive={...alpha,blending:T.AdditiveBlending,toneMapped:false};
+  function texture(draw) {
+    const c=document.createElement('canvas');
+    c.width=c.height=256;
+    const ctx=c.getContext('2d');
+    ctx.translate(128,128);
+    draw(ctx);
+    const tex=new T.CanvasTexture(c);
+    tex.colorSpace=T.SRGBColorSpace;
+    return tex;
+  }
+  const warning=texture(ctx=>{
+    ctx.lineWidth=7;
+    ctx.strokeStyle='#ff4809';ctx.fillStyle='#ff390042';
+    ctx.shadowColor='#ff2a00';ctx.shadowBlur=14;
+    ctx.beginPath();ctx.arc(0,0,117,0,Math.PI*2);ctx.fill();ctx.stroke();
+    ctx.lineWidth=2;ctx.strokeStyle='#fff79a';ctx.stroke();
+    ctx.setLineDash([24,8]);ctx.lineWidth=6;
+    ctx.strokeStyle='#ffab3b';
+    ctx.beginPath();ctx.arc(0,0,102,0,Math.PI*2);ctx.stroke();
+    ctx.setLineDash([]);ctx.strokeStyle='#ff6421';ctx.lineWidth=7;
+    for(let i=0;i<4;i++){
+      ctx.rotate(Math.PI*.5);
+      ctx.beginPath();ctx.moveTo(-15,78);ctx.lineTo(0,63);ctx.lineTo(15,78);ctx.stroke();
+    }
+  });
+  warning.anisotropy=4;
+  const target=new T.Mesh(new T.PlaneGeometry(1,1),new T.MeshBasicMaterial({map:warning,...alpha}));
+  target.rotation.x=-Math.PI/2;target.position.y=.095;target.renderOrder=4;root.add(target);
+
+  // Branching ribbons run from the asphalt up to the cloud deck. A single
+  // draw combines the white core, blue corona, forks and ground discharges.
+  const positions=[],uv=[],indices=[];
+  function discharge(x,y,z,dx,dy,dz,width,steps) {
+    let anchor=x;
+    for(let i=0;i<=steps;i++){
+      const f=i/steps;
+      const k=positions.length/3, w=width*(1-.76*f);
+      if(i===steps)x=anchor+dx;
+      const yy=y+dy*f, zz=z+dz*f;
+      positions.push(x-w,yy,zz,x+w,yy,zz);
+      uv.push(0,f,1,f);
+      if(i)indices.push(k-2,k-1,k,k,k-1,k+1);
+      x+=dx/steps+(random()-.5)*Math.abs(dy/steps)*1.8;
+    }
+  }
+  discharge(0,0,0,7,75,-2,.85,96);
+  for(let i=0;i<12;i++){
+    const a=i*2.4;
+    discharge(0,1.2+random()*3,0,2.45*Math.cos(a),-1.28-random()*3,2.45*Math.sin(a),.29,13);
+  }
+  for(let j=5;j<54;j+=4) {
+    const k=j*6;
+    discharge((positions[k]+positions[k+3])*.5,positions[k+1],positions[k+2],(random()-.5)*13,6+random()*8,0,.29,21);
+  }
+  const geom=new T.BufferGeometry();
+  geom.setAttribute('position',new T.Float32BufferAttribute(positions,3));
+  geom.setAttribute('uv',new T.Float32BufferAttribute(uv,2));geom.setIndex(indices);
+  const bolt=new T.Mesh(geom,new T.ShaderMaterial({
+    ...additive,side:T.DoubleSide,
+    uniforms:{intensity:{value:1},clock:{value:0}},
+    vertexShader:`
+      uniform float clock;
+      varying vec2 vUv;
+      void main() {
+        vUv=uv;
+        vec3 p=position;
+        p.x+=min(1.,max(p.y,0.))*(.15*sin(p.y*13.+clock*5.)+.19*sin(p.y*2.-clock*7.));
+        gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);
+      }`,
+    fragmentShader:`
+      varying vec2 vUv;
+      uniform float intensity;
+      void main(){
+        float d=abs(vUv.x*2.-1.);
+        vec3 tint=mix(vec3(.22,.48,1.),vec3(.96,1.,1.),1.-smoothstep(.06,.18,d));
+        float alpha=(exp(-d*4.)*.51+exp(-d*d*112.))*intensity;
+        gl_FragColor=vec4(tint,alpha);
+        #include <colorspace_fragment>
+      }`
+  }));
+  bolt.renderOrder=9;root.add(bolt);
+  const halo=new T.Sprite(new T.SpriteMaterial({map:texture(ctx=>{
+    const glow=ctx.createRadialGradient(0,0,2,0,0,126);
+    [[0,'#ffffff'],[.075,'#aef4ffde'],[.28,'#529aff8c'],[1,'#112cff00']]
+      .forEach(([u,c])=>glow.addColorStop(u,c));
+    ctx.fillStyle=glow;ctx.fillRect(-128,-128,256,256);
+  }),...additive}));
+  halo.renderOrder=9;halo.position.y=.72;root.add(halo);
+
+  // Billowed dust and broken stone, batched separately for hard edges
+  // and soft silhouettes. A vortex lifts fragments on spirals. Rockfalls
+  // start at the shoulder and bounce down onto the marked lane.
+  const cloud=texture(ctx=>{
+    for(let i=0;i<240;i++){
+      const a=random()*Math.PI*2,r=random()**.74*88;
+      const x=Math.cos(a)*r,y=Math.sin(a)*r;
+      const grad=ctx.createRadialGradient(x,y,0,x,y,8+random()*31);
+      grad.addColorStop(0,'#ffffff61');grad.addColorStop(1,'#ffffff00');
+      ctx.fillStyle=grad;ctx.fillRect(x-40,y-40,80,80);
+    }
+  });
+  const dust=new T.InstancedMesh(new T.PlaneGeometry(),new T.MeshBasicMaterial({map:cloud,...alpha,side:T.DoubleSide}),44);
+  const rubble=new T.InstancedMesh(new T.DodecahedronGeometry(.5),new T.MeshLambertMaterial({flatShading:true}),84);
+  for(const mesh of [dust,rubble]) {
+    mesh.frustumCulled=false;mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
+    root.add(mesh);
+  }
+  dust.renderOrder=6;rubble.castShadow=true;
+  let previous,cell,played=false;
+  return (g,p)=>{
+    const route=hazardsFor(g.stage);
+    const h=route.find(o=>o.s>g.s-114&&o.s<g.s+260);
+    root.visible=!!h&&g.mode!=='menu'&&g.mode!=='help';
+    if(!root.visible)return false;
+    const d=h.s-g.s, sign=Math.sign(h.x), t=g.time;
+    const electric=h.kind==='bolt',swirl=h.kind==='vortex';
+    const fade=smooth(-110,-48,d)*(1-smooth(170,260,d));
+    if(g!==previous||h!==cell) {
+      previous=g;cell=h;played=false;
+      root.position.copy(track.point(h.s,h.x));
+      root.rotation.set(Math.atan(track.grade(h.s)),-track.heading(h.s),0,'YXZ');
+      target.scale.set(h.radius*2.17,15,1);
+      halo.visible=bolt.visible=electric;
+      dust.visible=rubble.visible=!electric;
+      if(!electric){
+        const desert=h.s>=starts[1]&&h.s<starts[2];
+        const light=desert?0xffb76a:h.s<starts[1]?0xdddad6:0xaaa498;
+        const rock=desert?0x9f5539:0x504944;
+        for(const [i,[a,b]] of seeds.entries()) {
+          if(i<dust.count)dust.setColorAt(i,col.setHex(light).multiplyScalar(.25+.82*a));
+          rubble.setColorAt(i,col.setHex(rock).multiplyScalar(.43+1.4*b));
+        }
+        rubble.instanceColor.needsUpdate=dust.instanceColor.needsUpdate=true;
+      }
+    }
+    target.material.opacity=fade*(.86+.14*Math.sin(8*t));
+    if(electric) {
+      // The strike intensifies just before the player reaches the live strip.
+      // Thunder is a crossing event, never a per-frame or pause effect.
+      const charge=Math.exp(-Math.abs(d-19)/17),flicker=.84+.16*Math.sin(t*12);
+      const amp=fade*flicker*(.73+charge*.74);
+      p.uStorm.value=Math.max(p.uStorm.value,fade*.72);
+      p.uFlash.value=Math.max(p.uFlash.value,charge*.46);
+      bolt.material.uniforms.intensity.value=amp;
+      bolt.material.uniforms.clock.value=t;
+      halo.material.opacity=amp;halo.scale.setScalar(8+4*charge);
+      if(d<25&&!played&&g.mode==='race') {played=true;return true;}
+      return false;
+    }
+    dust.material.opacity=fade*(swirl?.37:.22);
+    for(const [i,[a,b,c,e]] of seeds.entries()) {
+      if(i<dust.count) {
+        const f=(a+t*(swirl?.46:.89))%1, angle=b*6.28+t*4.6;
+        const r=.32+f*f*1.9+c*.74;
+        const x=swirl?Math.cos(angle)*r:(b-.5)*(1.5+3*f);
+        const scale=(swirl?2.45+4.7*f:1.25+1.9*f)*Math.sin(Math.PI*f)**.42;
+        temp.position.set(x,swirl?f*10:f*1.8,swirl?Math.sin(angle)*r:(c-.5)*4);
+        temp.scale.set(scale,scale,1);temp.rotation.set(0,0,e+t*(.3+b));temp.updateMatrix();dust.setMatrixAt(i,temp.matrix);
+      }
+      const f=(b+t*(swirl?.53:.74))%1, angle=6.28*a+t*(3+2*e);
+      const radius=.27+2.6*f*f+c*1.2;
+      const size=(.061+c**5*(swirl?.29:.89))*smooth(0,.09,f)*(1-smooth(.9,1,f));
+      const x=swirl?Math.cos(angle)*radius:sign*((1-f)**3*4.6+a*3.2-2.1);
+      const y=swirl?f*(4.5+e*6):size*.44+Math.abs(Math.sin(f*7.5+1.59))*(1-f)**2*(2+e*4.3);
+      temp.position.set(x,y,swirl?Math.sin(angle)*radius:(e-.5)*5);
+      temp.rotation.set(angle,b+t*4,a-t*2);temp.scale.set(size,size*.65,size*.77);
+      temp.updateMatrix();rubble.setMatrixAt(i,temp.matrix);
+    }
+    dust.instanceMatrix.needsUpdate=rubble.instanceMatrix.needsUpdate=true;
+    return false;
+  };
+}
+
 export function createWeather(scene,tex,fx) {
   const p={uTime:fx.uTime,uFlash:{value:0},uRain:{value:0},uStorm:{value:0},uSand:{value:0}};
   sky(scene,tex,p);
-  const vortex=tornado(scene,p), precipitation=showers(scene), flash=lightning(scene,p);
+  const local=roadsideStorm(scene), vortex=tornado(scene,p), precipitation=showers(scene), flash=lightning(scene,p);
   const sun=new T.DirectionalLight(0xffebc9,2.6);
   const skyLight=new T.HemisphereLight(0xdfeeff,0xb9a48a,1.65);
   scene.add(sun,sun.target,skyLight);
@@ -215,17 +399,18 @@ export function createWeather(scene,tex,fx) {
     fx.uTime.value=time;fx.uWet.value=rain;fx.uLight.value=storm;
     p.uStorm.value=storm;p.uSand.value=desert;p.uRain.value=rain;
     const hit=flash(s,time,storm);
+    const strike=local(state,p);
     const power=p.uFlash.value;
     scene.fog.color.copy(alpine).lerp(dust,desert).lerp(gloom,storm).multiplyScalar(1+power*.7);
     scene.fog.density=.00181+rain*.002;
     sun.target.position.copy(track.point(s+16));
     sun.position.copy(sun.target.position).add(lightDir);
-    sun.color.copy(warm).lerp(cold,storm);
-    sun.intensity=mix(2.72,.61,storm)+power*3.4;
+    sun.color.copy(warm).lerp(cold,p.uStorm.value);
+    sun.intensity=mix(2.72,.61,p.uStorm.value)+power*3.4;
     skyLight.intensity=1.63-storm*.53+power*1.6;
     skyLight.color.setHex(0xdfeeff).lerp(cold,storm);
     vortex(s,time,cam.position);
     precipitation(time,cam.position,rain,state.speed);
-    return hit;
+    return hit||strike;
   };
 }

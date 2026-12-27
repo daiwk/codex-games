@@ -1,12 +1,14 @@
+import {raceDisplay,showFinale,animateCaption} from './race-display.js';
+import {beginFinale,stepFinale,pose,finaleCamera,finishEffects} from './finale.js';
 import {makeRearview} from './rearview.js';
 import {createCheckpoints} from './checkpoints.js';
 import {createPatrol} from './patrol.js';
 import {makeMesas} from './mesas.js';
 import {makeRocks} from './rocks.js';
 import * as T from 'three';
-import {track, titles, clamp, mix, buildWorld, textures} from './track.js';
+import {track, titles, clamp, mix, smooth, buildWorld, textures} from './track.js';
 import {makeVegetation} from './vegetation.js';
-import {levels,magazine,reloadTime,targetFor} from './combat.js';
+import {levels,magazine,reloadTime} from './combat.js';
 import {createPads} from './pads.js';
 import {createShotEffects} from './shot-effects.js';
 import {grid, drive} from './race.js';
@@ -50,8 +52,8 @@ const km=s=>(s/1000).toFixed(2);
 const remaining=()=>g.end-g.begin;
 const award=['','金牌','银牌','铜牌','未通关'];
 const medallions=['','#ffd264','#cfdce8','#dc9567'];
-const canAdvance=()=>g.mode==='finish'&&!g.busted&&g.rank<=3&&g.stage<3;
-const records=()=> (g.pursuit?'storm-run:chase:':'storm-run:v4:')+track.stageLength+':'+levels[g.difficulty].id+':';
+const canAdvance=()=>g.mode==='finish'&&!g.busted&&!g.wrecked&&g.rank<=3&&g.stage<3;
+const records=()=> (g.pursuit?'storm-run:ten:chase:':'storm-run:ten:battle:')+track.stageLength+':'+levels[g.difficulty].id+':';
 const medalKey=stage=>records()+'medal:'+stage;
 const bestKey=()=> records()+'best:'+g.stage+':'+g.car;
 const read=key=>{try{return +localStorage.getItem(key)||Infinity;}catch{return Infinity;}};
@@ -65,6 +67,7 @@ const controls={ArrowLeft:'left',ArrowRight:'right',ArrowUp:'gas',ArrowDown:'bra
 
 function showMode() {
   document.body.dataset.mode=g.mode;
+  showFinale(g);
   document.body.classList.toggle('clean',clean&&g.mode==='race');
   $('dialog').hidden= !['paused','help','finish'].includes(g.mode);
   $('keys').hidden=$('combatHelp').hidden=g.mode==='finish';
@@ -74,6 +77,13 @@ function showMode() {
   $('title').textContent=({paused:'比赛暂停',finish:'第 '+g.rank+' 名',help:'驾驶操作'})[g.mode]||'';
   $('summary').textContent='';
   if(g.mode==='finish'){
+    if(g.wrecked){
+      $('title').textContent='翻车退赛';
+      $('summary').textContent=g.harm+'　·　车身耐久 0 HP\n已行驶 '+km(g.s-g.begin)+' KM　·　'+timeText(g.elapsed)+
+        '\n命中 '+g.hits+'　受击 '+g.taken+'　维修 +'+g.repairs+' HP\n漂移 '+Math.round(g.driftMetres)+' M　·　'+(g.driftScore||0)+' 分'+
+        '\n耐久不足时，驶过蓝色加速板可以维修。';
+      return;
+    }
     const best=g.busted?read(bestKey()):save(bestKey(),g.elapsed);
     if(g.busted){
       $('title').textContent='被截停';
@@ -81,11 +91,13 @@ function showMode() {
       return;
     }
     if(g.rank<=3)save(medalKey(g.stage),g.rank);
-    $('title').textContent='第 '+g.rank+' 名 · '+award[g.rank];
+    $('title').textContent='第 '+g.rank+' 名 · '+(award[g.rank]||'未通关');
     if(canAdvance())$('accept').textContent='下一关';
     $('summary').textContent=vehicle()+'   ·   '+levels[g.difficulty].name+'   ·   '+km(remaining())+' KM\n用时  '+timeText(g.elapsed)+
       '\n个人最佳  '+timeText(best)+'\n极速  '+Math.round(g.peak)+' KM/H'+
-      '\n命中 '+g.hits+'　受击 '+g.taken+'　加速板 '+g.bonuses+'　减速带 '+g.bumps;
+      '\n命中 '+g.hits+'　受击 '+g.taken+'　维修 +'+g.repairs+' HP'+
+      '\n耐久 '+g.hp+' HP　避险 '+(g.stormDodges||0)+' 次　退赛 '+g.opponents.filter(o=>o.wrecked).length+' 辆'+
+      '\n漂移 '+Math.round(g.driftMetres)+' M　·　'+(g.driftScore||0)+' 分';
     if(g.pursuit){
       const before=stars;
       if(!g.rewarded) {
@@ -94,7 +106,7 @@ function showMode() {
       }
       const rewards=lamps.filter((_,i)=>price[i]>before&&price[i]<=stars);
       $('summary').textContent+='\n测速 ★ '+g.stars+' / '+g.scans*3+'　突破 '+g.dodged+'　甩脱 '+g.escapes+
-        '\n爆发 '+g.burstCount+'　贴身超车 '+g.passes+'　漂移 '+Math.round(g.driftMetres)+' M'+
+        '\n爆发 '+g.burstCount+'　贴身超车 '+g.passes+'　加速板 '+g.bonuses+
         (rewards.length?'\n解锁底盘灯  '+rewards.join(' · '):'');
     }
   }
@@ -103,7 +115,7 @@ function showMode() {
     [...$('variants').children].forEach((b,i)=>b.setAttribute('aria-pressed',String(i===Number(!g.pursuit))));
     $('event').textContent=g.stage===4?'全程赛':'第 '+(g.stage+1)+' 关';
     const pb=read(bestKey());
-    $('record').textContent=Number.isFinite(pb)?'最佳 '+timeText(pb):'前三名通关';
+    $('record').textContent=Number.isFinite(pb)?'最佳 '+timeText(pb):'十车竞速 · 前三通关';
     $('name').textContent=titles[g.stage];$('total').textContent=km(remaining());
     $('vehicle').textContent=vehicle();
     document.querySelectorAll('#difficulty button').forEach((b,i)=>b.setAttribute('aria-pressed',String(i===g.difficulty)));
@@ -136,6 +148,10 @@ function pause() {
   else if(g.mode==='help'||g.mode==='finish')return menu();
   showMode();
 }
+function skipFinale(){
+  if(g.mode!=='replay')return;
+  stepFinale(g,5);showMode();
+}
 function accept(){
   if(g.mode==='paused'||g.mode==='help')pause();
   else if(canAdvance()){menu(g.stage+1);start();}
@@ -152,7 +168,7 @@ function mute(){
 function nextLens(){lens=(lens+1)%modes.length;}
 function listen() {
   [...$('variants').children].forEach((b,i)=>b.onclick=()=>{switchEvent(i===0);b.blur();});
-  for(const [id,fn] of Object.entries({neon:changeLamp,controls:()=>{g.mode='help';showMode();},pauseBtn:pause,
+  for(const [id,fn] of Object.entries({skip:skipFinale,neon:changeLamp,controls:()=>{g.mode='help';showMode();},pauseBtn:pause,
     sound:mute,full:fullscreen,vehicle:changeCar,prev:()=>changeCar(-1),next:changeCar,start,accept,retry:start,back:()=>menu(),cameraBtn:nextLens})){
     $(id).onclick=()=>{fn();$(id).blur();};
   }
@@ -175,6 +191,11 @@ function listen() {
     sound.unlock();
     if(key==='KeyF')return fullscreen();
     if(key==='KeyM')return mute();
+    if(g.mode==='replay'){
+      if(key==='KeyR')start();
+      if(['Escape','Enter','Space'].includes(key))skipFinale();
+      return;
+    }
     if(key==='Escape'||key==='KeyP')return pause();
     if(key==='Enter'&&g.mode!=='race')return accept();
     if(g.mode==='menu') {
@@ -204,23 +225,10 @@ function listen() {
 }
 
 const rounds=[...$('ammo').children];
-function combatHud(camera){
-  const lock=targetFor(g,g.opponents,g.end);
-  const target=$('target');
-  target.hidden=true;
-  if(lock&&!g.lookBack){
-    const loc=track.point(lock.s,lock.x);
-    loc.y+=1.6;loc.project(camera);
-    if(loc.z<1&&loc.z>0&&Math.abs(loc.x)<.95&&loc.y<.7&&loc.y>-.78){
-      target.hidden=false;
-      target.style.left=(loc.x+1)*50+'%';target.style.top=(1-loc.y)*50+'%';
-      target.firstChild.textContent=Math.round(lock.s-g.s)+' M';
-    }
-  }
+function combatHud(){
   $('weapon').textContent=g.reload?'装填 '+g.reload.toFixed(1)+'s':(matchMedia('(pointer:coarse)').matches?'开火':'J　开火')+'  '+g.ammo+'/'+magazine;
   rounds.forEach((bar,i)=>bar.classList.toggle('lit',i<(g.reload?(1-g.reload/reloadTime)*magazine:g.ammo)));
   $('fire').classList.toggle('loading',g.reload>0);
-  $('damage').style.opacity=g.impact/.38;
   $('hitText').textContent=g.hitFlash?'命中  × '+g.hits:'';
 }
 function chaseHud(){
@@ -251,7 +259,7 @@ function chaseHud(){
 }
 function hud(camera) {
   if(g.mode!=='race')return;
-  combatHud(camera);
+  combatHud();
   const i=Math.min(3,Math.floor(g.s/track.stageLength));
   $('section').textContent='0'+(i+1)+'  '+titles[i];
   $('distance').textContent=km(g.end-g.s)+' KM';
@@ -270,9 +278,11 @@ function hud(camera) {
     Math.abs(g.gust)>.34?(g.gust>0?'强侧风  →':'←  强侧风'):
     g.stage===4&&i>0&&g.s%track.stageLength<70?titles[i]:g.end-g.s<200?'终点  '+Math.ceil(g.end-g.s)+' M':'';
   chaseHud();
+  raceDisplay(g,camera);
 }
 
 function placeCamera(cam,dt) {
+  if(cam.view?.enabled)cam.clearViewOffset();
   const {s,x,time:t}=g;
   const menuView=['menu','help'].includes(g.mode), portrait=cam.aspect<1.1;
   const pt=track.point(s,x), target=pt.clone();
@@ -295,15 +305,19 @@ function placeCamera(cam,dt) {
     fov=portrait?53:36;
   }else{
     const chase=lens===0;
-    const back=lens===2?0:(chase?7.54:11.7);
-    const y=lens===2?1.24:(chase?2.5:4.26);
-    cam.position.copy(track.point(s-back,x-g.side*.08));
+    const startSweep=chase?1-smooth(3,102,s-g.begin):0;
+    const back=lens===2?0:(chase?7.54+startSweep*4.3:11.7);
+    const y=lens===2?1.24:(chase?2.5+startSweep*2.53:4.26);
+    cam.position.copy(track.point(s-back,x-g.side*.08-(g.driftSide||0)*.36));
     cam.position.y+=y+g.bump*.19*Math.sin(g.bump*28)+g.impact*.15*Math.cos(t*58)+g.damage*.074*Math.sin(t*85)+g.speed*.00024*Math.sin(s*2.1);
     target.copy(track.point(s+(lens===2?32:18),x*.88+g.steer*.53));
     target.y+=lens===2?1.42:1.65;
-    fov=(lens===2?63:49)+6*clamp(g.speed/66)+(g.burstTime?12:g.boost||g.bonus?7:0)+(portrait?14:0);
+    fov=(lens===2?63:49)+6*clamp(g.speed/66)+(g.burstTime?12:g.boost||g.bonus||g.driftKick?7:0)+(portrait?14:0);
   }
-  cam.fov=menuView?fov:mix(cam.fov,fov,1-Math.exp(-dt*6));
+  cam.fov=menuView||!g.elapsed?fov:mix(cam.fov,fov,1-Math.exp(-dt*6));
+  // Keep the rear bumper above the phone's brake and drift controls.
+  if(cam.aspect<.8&&!menuView&&!g.lookBack&&lens!==2)
+    cam.setViewOffset(innerWidth,innerHeight,0,innerHeight*.079,innerWidth,innerHeight);
   cam.updateProjectionMatrix();cam.lookAt(target);
   if(!menuView)cam.rotateZ(g.steer*g.speed*.00049+Math.sin(t*57)*g.damage*.012);
   cam.updateMatrixWorld();
@@ -339,37 +353,54 @@ async function init() {
     rt.setSize(Math.min(960,Math.ceil(innerWidth*.57)),Math.min(640,Math.ceil(innerHeight*.57)));
   }
   resize();addEventListener('resize',resize);
+  const loader=$('status');
+  T.DefaultLoadingManager.onProgress=(_,loaded,total)=>{
+    if(!ready)loader.textContent='载入赛道与车辆　'+loaded+' / '+total;
+  };
   const maps=textures();
   const [tex,vehicles,vegetation,rocks,mesas,patrol]=await Promise.all([
     maps,garage(scene,maps),makeVegetation(scene,track),makeRocks(scene,track),makeMesas(scene,track),createPatrol(scene,track,maps)
   ]);
+  T.DefaultLoadingManager.onProgress=undefined;
   rocks.stampAO(vegetation.ao);
   const fx={uTime:{value:0},uWet:{value:0},uProject:{value:new T.Matrix4()},uReflection:{value:rt.texture},
     uRear:{value:0},uBrake:{value:0},uWheel:{value:0},uX:{value:0},uLight:{value:0}};
   const weather=createWeather(scene,tex,fx),world=buildWorld(scene,tex,fx,vegetation.ao);
   const checkpoints=createCheckpoints(scene,track),rear=makeRearview(renderer,scene,track,fx,$('rearFrame'));
   const pads=createPads(scene,track),effects=createShotEffects(scene,track);
-  $('status').textContent='正在准备光照与车辆';
+  loader.textContent='正在准备光照与车辆';
+  const confetti=finishEffects(scene);
   function simulate(dt) {
     const mode=g.mode;
-    drive(g,input,dt,()=>sound.hit());
+    if(mode==='replay') {
+      stepFinale(g,dt);
+    }else{
+      drive(g,input,dt,()=>sound.hit());
+      if(mode==='race'&&g.mode==='finish'&&!g.busted){
+        input.clear();clean=false;
+        beginFinale(g);
+      }
+    }
     if(mode!==g.mode)showMode();
   }
   function draw(dt) {
     g.lookBack=g.mode==='race'&&input.has('lookBack');
-    placeCamera(camera,dt);
-    world.update(g.s,g.end);vegetation(g.s,g.time,g.storm);rocks(g.s);mesas(g.s);
     g.neon=neon;
-    vehicles(g,g.lookBack||lens===2&&!['menu','help'].includes(g.mode));
-    fx.uRear.value=g.s-2.24;fx.uBrake.value=Number(g.brake);
+    const frame=g.finale?pose(g):g;
+    if(g.finale)finaleCamera(camera,frame);
+    else placeCamera(camera,dt);
+    if(g.mode==='replay')animateCaption(g);
+    world.update(frame.s,g.end);vegetation(frame.s,frame.time,g.storm);rocks(frame.s);mesas(frame.s);
+    vehicles(frame,!g.finale&&(g.lookBack||lens===2&&!['menu','help'].includes(g.mode)));
+    fx.uRear.value=frame.s-2.24;fx.uBrake.value=Number(frame.brake);
     fx.uWheel.value=.75;fx.uX.value=g.x;
-    pads(g);effects(g,camera);patrol(g,camera);checkpoints(g,camera);
-    if(weather(g,camera))sound.thunder();
+    confetti(frame);pads(frame);effects(frame,camera);patrol(frame,camera);checkpoints(frame,camera);
+    if(weather(frame,camera))sound.thunder();
     if(g.lookBack)scene.fog.density=Math.max(.008,scene.fog.density);
     if(g.rain>.01)wetRoad(renderer,scene,camera,mirror,rt,fx,world.road);
     renderer.render(scene,camera);
     rear(g,clean||g.lookBack);
-    sound.update({...g,speed:g.speed*3.6,active:g.mode==='race',muted});
+    sound.update({...frame,speed:frame.speed*3.6,active:(g.mode==='race'||g.mode==='replay')&&!document.hidden,muted});
     hud(camera);
   }
   let last=performance.now(),prev=last,frames=0,acc=0;
@@ -383,11 +414,11 @@ async function init() {
     requestAnimationFrame(animate);
     const dt=(now-last)/1000;
     if(dt<=0||document.hidden)return;
-    if(g.mode!=='race'&&dt<.031)return;
+    if(g.mode!=='race'&&g.mode!=='replay'&&dt<.031)return;
     if((g.mode==='paused'||g.mode==='finish')&&dt<.16)return;
     last=now;
-    if(g.mode==='race'&&++frames>=65){
-      if(now-prev>2100&&resolution>.72){resolution*=.84;resize();}
+    if(g.mode==='race'&&++frames>=32){
+      if(now-prev>1100&&resolution>.72){resolution*=.84;resize();}
       prev=now;frames=0;
     }else if(g.mode!=='race'){prev=now;frames=0;}
     tick(Math.min(.12,dt));
@@ -396,7 +427,10 @@ async function init() {
   window.render_game_to_text=()=>JSON.stringify({
     mode:g.mode,vehicle:vehicle(),stage:g.stage+1,region:titles[Math.min(3,Math.floor(Math.min(g.s,g.end-.001)/track.stageLength))],
     coordinates:'s = distance in m along road, x = m right of centre line, road edges at ±6',
-    begin:g.begin,finish:g.end,passed:g.mode==='finish'&&!g.busted&&g.rank<=3,s:g.s,x:g.x,speedKph:g.speed*3.6,gear:g.gear,rank:g.rank,elapsed:g.elapsed,
+    begin:g.begin,finish:g.end,passed:g.mode==='finish'&&!g.busted&&!g.wrecked&&g.rank<=3,s:g.s,x:g.x,speedKph:g.speed*3.6,gear:g.gear,rank:g.rank,elapsed:g.elapsed,
+    hp:g.hp,harm:g.harm,hurt:g.hurt,repairs:g.repairs,wrecked:g.wrecked,wreckTime:g.wreckTime,finale:g.finale,
+    gridSize:g.opponents.length+1,retired:g.opponents.filter(o=>o.wrecked).length,hazard:g.hazard,stormHits:g.stormHits||0,stormDodges:g.stormDodges||0,
+    drifting:g.drifting||false,driftScore:g.driftScore||0,driftChain:g.driftChain||0,slide:g.slide||0,driftKick:g.driftKick||0,
     remaining:g.end-g.s,boost:g.boost,charge:g.charge,skid:g.skid,hit:g.damage,
     difficulty:levels[g.difficulty].id,ammo:g.ammo,reload:g.reload,shots:g.shots,shotsFired:g.shotsFired,hits:g.hits,taken:g.taken,
     guard:g.guard,bonus:g.bonus,bump:g.bump,bonuses:g.bonuses,bumps:g.bumps,nextPads:g.pads.slice(g.padIndex,g.padIndex+3),
@@ -404,9 +438,9 @@ async function init() {
     burst:g.burst,burstTime:g.burstTime,burstCount:g.burstCount,escapes:g.escapes,dodged:g.dodged,spiked:g.spiked,busted:g.busted,
     lockTime:g.lockTime,draftTime:g.draftTime,passes:g.passes,driftMetres:g.driftMetres,nextGate:g.gates[g.gateIndex],
     wind:g.gust,rain:g.rain,storm:g.storm,opponents:g.mode==='menu'?[]:g.opponents,
-    camera:g.mode==='menu'?'展车':g.lookBack?'回望':modes[lens],muted,clean,ready
+    camera:g.finale?'结算':g.mode==='menu'?'展车':g.lookBack?'回望':modes[lens],muted,clean,ready
   },(_,v)=>typeof v==='number'?Math.round(v*1000)/1000:v);
-  await new Promise(resolve=>requestAnimationFrame(resolve));
+  await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
   draw(1/60);
   showMode();listen();ready=true;
   last=performance.now();requestAnimationFrame(animate);

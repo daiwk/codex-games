@@ -1,4 +1,5 @@
 import {clamp,starts} from './track.js';
+import {hurt} from './combat.js';
 
 // Tactical sprints use the same road as regular combat races. A speed camera
 // scores one star at the posted target and two more at +20 and +40 km/h.
@@ -54,6 +55,7 @@ function crossGate(g,car) {
     return;
   }
   if(Math.abs(car.x-gate.x)<=gate.width*.5+.64){
+    hurt(car,8,'钉带');
     car.speed*=.62;car.bonus=0;car.bump=.95;car.boost=false;
     if(car===g){
       g.spiked++;g.burstTime=0;g.damage=.83;
@@ -81,7 +83,7 @@ function follow(g,p,i,dt){
   p.s=Math.min(g.s-13-i*5,p.s+p.speed*dt);
   // Stay behind slower cars sharing the same lane.
   for(const other of [...g.opponents,...g.patrol]){
-    if(other===p||!('x' in other)||Math.abs(other.x-p.x)>2.08)continue;
+    if(other===p||other.wrecked||Math.abs(other.x-p.x)>2.08)continue;
     if(other.s>p.s&&other.s-p.s<4.75) {
       p.s=other.s-4.75;p.speed=Math.min(p.speed,other.speed);
     }
@@ -94,16 +96,15 @@ function follow(g,p,i,dt){
 export function pursuitStep(g,field,input,dt) {
   for(const key of ['alertTime','skillTime','pursuitDelay','disrupted'])g[key]=Math.max(0,g[key]-dt);
   g.flash=Math.max(0,g.flash-5*dt);
-  for(const car of field)crossGate(g,car);
+  for(const car of field)if(!car.wrecked)crossGate(g,car);
+  if(g.wrecked)return;
   const section=g.s-g.begin;
   if(g.speed>18) {
-    const slip=g.opponents.some(o=>o.s-g.s>5&&o.s-g.s<36&&Math.abs(g.x-o.x)<2.05);
+    const slip=g.opponents.some(o=>!o.wrecked&&o.s-g.s>5&&o.s-g.s<36&&Math.abs(g.x-o.x)<2.05);
     if(slip){g.draftTime+=dt;earn(g,.135*dt,'跟车蓄能');}
-    if(input.has('drift')&&g.skid>.37&&Math.abs(g.side)>1.6) {
-      g.driftMetres+=g.speed*dt;earn(g,.37*dt,'漂移蓄能');
-    }
   }
   for(const rival of g.opponents){
+    if(rival.wrecked)continue;
     if(rival.s-g.s>9)rival.passReady=true;
     if(rival.passReady&&rival.s<g.s-2.4){
       rival.passReady=false;

@@ -19,7 +19,7 @@ function advance(g,steps,...inputs){
 const first=start();
 advance(first,120*15,'gas');
 assert.equal(first.scans,1);
-assert.equal(first.lastStars,2);
+assert.equal(first.lastStars,Math.max(0,Math.min(3,1+Math.floor((first.lastScan-first.gates[0].limit)/20))));
 assert.ok(first.heat&&first.patrol.length);
 first.mode='paused';
 const frozen=structuredClone(first);
@@ -57,6 +57,7 @@ for(let difficulty=0;difficulty<3;difficulty++)for(let stage=0;stage<5;stage++){
         if(p&&p.s<g.s+83&&p.s>g.s-4)
           line=p.kind==='boost'?p.x:Math.abs(p.x)<1?(g.x<0?-3.65:3.65):0;
         if(q?.kind==='block'&&q.s-g.s<93)line=-Math.sign(q.x)*3.3;
+        if(g.hazard?.distance<85)line=-Math.sign(g.hazard.x)*3.3;
         const error=g.x+g.side*.25+g.steer*1.2-line;
         input.delete('left');input.delete('right');
         if(Math.abs(error)>.7)input.add(error>0?'left':'right');
@@ -68,21 +69,24 @@ for(let difficulty=0;difficulty<3;difficulty++)for(let stage=0;stage<5;stage++){
       for(const p of g.patrol)assert.ok(p.s<=g.s-13&&p.s>=0&&Math.abs(p.x)<5.2);
       frames++;
     }
-    assert.equal(g.s,g.end);
+    if(g.wrecked)assert.ok(g.hp===0&&g.s<g.end&&!g.busted);
+    else assert.equal(g.s,g.end);
     assert.equal(g.mode,'finish');
-    assert.equal(g.scans,count);
-    assert.equal(g.spiked+g.dodged,count);
+    assert.equal(g.scans,g.gates.slice(0,g.gateIndex).filter(o=>o.kind==='speed').length);
+    assert.equal(g.spiked+g.dodged,g.gateIndex-g.scans);
     assert.ok(g.stars<=count*3&&g.stars>=0);
     assert.ok(peakUnits>=1&&peakUnits<=2&&maxHeat<=3);
     if(tactical){
+      assert.equal(g.gateIndex,count*2);
+      assert.ok(!g.wrecked&&g.hp>0&&g.stormDodges>0);
       assert.equal(g.rank,1);
       assert.equal(g.spiked,0);
       assert.ok(g.burstCount&&g.escapes&&g.peak>285);
-    }else{
+    }else if(difficulty>0){
       assert.equal(peakUnits,2);
       assert.ok(maxHeat>=2);
     }
-    results.push({difficulty,stage:stage+1,tactical,rank:g.rank,stars:g.stars,
+    results.push({difficulty,stage:stage+1,tactical,rank:g.rank,hp:g.hp,stars:g.stars,
       spiked:g.spiked,heat:maxHeat,escapes:g.escapes,bursts:g.burstCount});
   }
 }

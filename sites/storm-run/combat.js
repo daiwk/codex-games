@@ -1,9 +1,9 @@
 import {clamp,starts,track} from './track.js';
 
 export const levels=[
-  {id:'easy',name:'简单',pace:-4.3,look:54,skill:.37,interval:5.6,error:1.95},
-  {id:'normal',name:'普通',pace:0,look:77,skill:.65,interval:3.4,error:1.05},
-  {id:'hard',name:'困难',pace:2.5,look:101,skill:.92,interval:1.95,error:.47}
+  {id:'easy',name:'简单',pace:-4.3,look:54,skill:.37,interval:5.6,error:1.95,shot:2,impact:.45},
+  {id:'normal',name:'普通',pace:0,look:77,skill:.65,interval:3.4,error:1.05,shot:3,impact:.64},
+  {id:'hard',name:'困难',pace:2.5,look:101,skill:.92,interval:1.95,error:.47,shot:4,impact:.85}
 ];
 export const magazine=5, reloadTime=2.4;
 const travel=145, range=95;
@@ -24,11 +24,30 @@ const routes=starts.map((begin,sector)=>{
 const tour=routes.flat();
 export const padsFor=stage=>stage===starts.length?tour:routes[stage];
 export function equipment(){
-  return {bonus:0,bump:0,muzzle:0,impact:0,guard:0,cooldown:0,reload:0,ammo:magazine,
+  return {hp:100,hurt:0,harm:'',lastLoss:0,contactGuard:0,repairs:0,lastRepair:0,repairTime:0,
+    wrecked:false,wreckTime:0,wreckSpeed:0,bonus:0,bump:0,muzzle:0,impact:0,guard:0,cooldown:0,reload:0,ammo:magazine,
     shotsFired:0,hits:0,taken:0,bonuses:0,bumps:0,padIndex:0,hitFlash:0};
 }
+// Bullet immunity is separate from collisions and storm hazards. Once a car
+// rolls it cannot be healed, pushed by other racers or hit a second time.
+export function hurt(car,amount,reason) {
+  if(car.wrecked||amount<=0)return 0;
+  const loss=Math.min(car.hp,Math.round(amount));
+  if(!loss)return 0;
+  car.hp-=loss;car.lastLoss=loss;car.harm=reason;car.hurt=.65;
+  if(!car.hp) {
+    car.wrecked=true;car.wreckSpeed=car.speed;car.speed=0;
+    car.boost=false;car.bonus=car.muzzle=car.burstTime=0;
+  }
+  return loss;
+}
+export function repair(car,amount) {
+  if(car.wrecked||car.hp>=100)return;
+  car.lastRepair=Math.min(100-car.hp,amount);
+  car.hp+=car.lastRepair;car.repairs+=car.lastRepair;car.repairTime=.9;
+}
 export function timers(car,dt) {
-  for(const key of ['bonus','bump','muzzle','impact','guard','cooldown','hitFlash'])
+  for(const key of ['bonus','bump','muzzle','impact','guard','cooldown','hitFlash','hurt','contactGuard','repairTime'])
     if(car[key]>0)car[key]=Math.max(0,car[key]-dt);
   if(car.reload>0) {
     car.reload=Math.max(0,car.reload-dt);
@@ -36,6 +55,7 @@ export function timers(car,dt) {
   }
 }
 export function crossPads(car,pads) {
+  if(car.wrecked)return;
   const front=car.s+1.6;
   while(car.padIndex<pads.length) {
     const p=pads[car.padIndex];
@@ -43,6 +63,7 @@ export function crossPads(car,pads) {
     if(front>p.s+p.length*.5){car.padIndex++;continue;}
     if(Math.abs(car.x-p.x)<=p.width*.5+.17) {
       if(p.kind==='boost') {
+        repair(car,8);
         car.bonuses++;car.bonus=1.8;car.speed=Math.min(car.burstTime?92:Math.max(79,car.speed),car.speed+8);
         car.charge=clamp(car.charge+.25);car.empty=false;
       } else {
@@ -76,10 +97,11 @@ export function racingLine(bot,g,i,line,blocked) {
   return line;
 }
 export function targetFor(car,field,end) {
+  if(car.wrecked)return null;
   let target=null, best=Infinity;
   for(const other of field) {
     const ds=other.s-car.s, dx=Math.abs(other.x-car.x);
-    if(ds<4.3||ds>range||other.s>=end||dx>3.4+ds*.085||other.guard>0)continue;
+    if(other.wrecked||ds<4.3||ds>range||other.s>=end||dx>3.4+ds*.085||other.guard>0)continue;
     const score=ds+dx*3.3;
     if(score<best){best=score;target=other;}
   }
@@ -98,8 +120,9 @@ function shoot(car,target,g,miss) {
 }
 export function combat(g,field,fire,dt) {
   const level=levels[g.difficulty];
-  if(fire&&!g.reload&&!g.cooldown)shoot(g,targetFor(g,field,g.end),g,0);
+  if(fire&&!g.wrecked&&!g.reload&&!g.cooldown)shoot(g,targetFor(g,field,g.end),g,0);
   for(const [i,bot] of g.opponents.entries()){
+    if(bot.wrecked)continue;
     bot.think=Math.max(0,bot.think-dt);
     if(bot.think||bot.reload||bot.cooldown||bot.s>=g.end)continue;
     const target=targetFor(bot,field,g.end);
@@ -116,11 +139,13 @@ export function combat(g,field,fire,dt) {
     shot.s+=travel*dt;shot.x+=shot.vx*dt;shot.life-=dt;
     let spent=shot.life<=0||shot.s>=g.end||Math.abs(shot.x)>6.45;
     if(!spent)for(const car of field){
-      if(car.car===shot.owner||Math.abs(car.s-shot.s)>2.28||Math.abs(car.x-shot.x)>1.1)continue;
+      if(car.wrecked||car.car===shot.owner||Math.abs(car.s-shot.s)>2.28||Math.abs(car.x-shot.x)>1.1)continue;
       spent=true;
       if(!car.guard&&car.s<g.end){
+        hurt(car,level.shot,'中弹');
         car.speed*=.84;car.taken++;car.impact=.38;car.guard=2.35;
-        const owner=field.find(o=>o.car===shot.owner);
+        // An in-flight round can arrive after its shooter has crashed.
+        const owner=g.car===shot.owner?g:g.opponents.find(o=>o.car===shot.owner);
         owner.hits++;owner.hitFlash=.58;
       }
       break;
