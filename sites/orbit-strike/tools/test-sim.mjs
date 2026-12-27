@@ -13,6 +13,7 @@ function count(game, type) {
 function noThreats(game) {
   for (const e of game.enemies) e.cd = 100;
   game.rockTimer = 100;
+  game.hazardTimer = 999;
 }
 
 assert.equal(new Set(ships.map(s=>s.id)).size,9);
@@ -50,16 +51,24 @@ for (const [craft, ship] of ships.entries()) {
   assert.ok(game.events.some(e=>e.type==='hit' && e.weapon===ship.weapon));
 }
 
-// A single orb deals full damage to its target and splash damage to both
-// nearby escorts, including when it kills the primary target.
+// Bombers pass in and out of splash range as they dive. Verify that the
+// orb can hit two nearby ships even when the primary target dies.
 {
   const game = new Simulation(1,1,5);
-  advance(game,100,{fire:true});
-  const hits = game.events.filter(e=>e.type==='hit' && e.weapon==='plasma');
+  noThreats(game);
+  let kills=0;
+  for (let tick=0;tick<210;tick++) {
+    game.step(dt,{fire:true});
+    if (count(game,'kill')) {
+      const hits = game.events.filter(e=>e.type==='hit' && e.weapon==='plasma');
+      assert.equal(hits.filter(e=>e.value===60).length,1);
+      assert.equal(hits.filter(e=>e.value===26).length,2);
+      kills++;
+    }
+    game.events.length=0;
+  }
   assert.equal(game.kills,1);
-  assert.equal(hits.length,9);
-  assert.equal(hits.filter(e=>e.value===60).length,3);
-  assert.equal(hits.filter(e=>e.value===26).length,6);
+  assert.equal(kills,1);
 }
 
 // The guided rocket leaves the wing laterally before steering back inward.
@@ -227,15 +236,118 @@ for (let craft=0; craft<3; craft++) {
   assert.equal(count(game,'pickup'),1);
 }
 
-// Full playthroughs use only public input. The pilot steers in arcs, updating
-// the stick every 150 ms. No stats, enemies or balances are modified here.
+// Isolate a capital ship at the end of its approach for pattern tests.
+function commandShip(stage) {
+  const game = new Simulation(stage);
+  game.enemies.length=0;
+  game.wave=game.waves-1;
+  game.spawnWave();
+  game.enemies=game.enemies.filter(e=>e.type==='boss');
+  const boss=game.enemies[0];
+  game.waveAge=2;
+  game.path(boss,0);
+  noThreats(game);
+  game.events.length=0;
+  return {game,boss};
+}
+
+// One heavy hit can cross the phase threshold. Subsequent damage must
+// never restart the second approach or repeat its alert.
+for (let stage=0;stage<3;stage++) {
+  const {game,boss}=commandShip(stage);
+  game.barrage(boss);
+  assert.equal(game.shots.length,[3,3,5][stage]);
+  assert.ok(game.shots.every(s=>s.weapon===['bolt','bomb','spiral'][stage]));
+  assert.ok(!boss.enraged);
+  game.shots.length=0;
+  game.hit(boss,boss.maxHp*0.5+128,'rail');
+  game.hit(boss,6,'pulse');
+  assert.ok(boss.enraged);
+  assert.equal(count(game,'phase'),1);
+  game.barrage(boss);
+  assert.equal(game.shots.length,[9,6,7][stage]);
+  assert.ok(game.shots.every(s=>s.z<0 && s.vz>0 && s.age===0));
+  if (stage===0) {
+    const slopes = new Set(game.shots.map(s=>Math.round(s.y-s.z*s.vy/s.vz)));
+    assert.equal(slopes.size,5);
+  }
+  if (stage===1) {
+    assert.equal(new Set(game.shots.map(s=>s.vz)).size,2);
+    advance(game,100);
+    assert.equal(count(game,'split'),6);
+    assert.ok(game.shots.some(s=>s.weapon==='shard'));
+  }
+  if (stage===2) {
+    assert.equal(game.events.filter(e=>e.kind==='warning').length,3);
+    advance(game,46);
+    assert.equal(game.shots.filter(s=>s.weapon==='lance').length,3);
+  }
+}
+
+// A prism salvo tracks part of the player's climb, then locks its impact
+// coordinates. A later turn can still outrun the spiral.
+{
+  const {game,boss}=commandShip(2);
+  game.barrage(boss);
+  boss.cd=100;
+  const s=game.shots[0], startY=s.ty;
+  advance(game,Math.ceil(s.eta*0.56/dt),{y:1});
+  const frozenY=s.ty;
+  assert.ok(frozenY>startY && frozenY<game.player.y);
+  advance(game,Math.ceil(s.eta*0.48/dt),{x:1});
+  assert.equal(s.ty,frozenY);
+  assert.equal(count(game,'damage'),0);
+}
+
+// A pre-aimed lance must follow the exact warning line and miss a player
+// who changed course after the warning. Standing still takes damage.
+for (const evade of [false,true]) {
+  const {game,boss}=commandShip(2);
+  boss.volley=1;
+  game.barrage(boss);
+  const ray=game.events.find(e=>e.kind==='warning');
+  assert.equal(ray.life,0.75);
+  advance(game,44,{x:Number(evade)});
+  assert.equal(game.shots.length,0);
+  advance(game,2);
+  const s=game.shots[0];
+  assert.equal(s.weapon,'lance');
+  for (const [i,axis] of ['x','y'].entries()) {
+    assert.ok(Math.abs(s[axis] - s.z*s['v'+axis]/s.vz - ray.to[i])<1e-6);
+  }
+  advance(game,60);
+  assert.equal(count(game,'damage'),evade ? 0 : 1);
+}
+
+// Update controls every 150 ms. Weave around the center, avoid the sand
+// wall until its third pulse, and roll across imminent impact points.
+function controls(game) {
+  const p=game.player, h=game.hazards[0];
+  let x=Math.sin(game.time*1.1), y=Math.cos(game.time*1.1)*0.5;
+  let evade=false;
+  if (h && h.eta<0.8) {
+    if (h.kind==='sand' && h.impacts<3 && Math.abs(p.x-h.x)<h.r+4) {
+      x = (p.x>=h.x && h.x+h.r+3<27) || h.x-h.r-3<=-27 ? 1 : -1;
+    } else if (h.inside && !h.impacts && h.eta<0.35) evade=true;
+  }
+  if (game.rocks.some(r=>r.danger && r.z>-20)) evade=true;
+  for (const s of game.shots) {
+    if (s.type!=='enemy' || s.z>0) continue;
+    const t=-s.z/s.vz;
+    if (t<0.34 && Math.hypot(s.x+s.vx*t-p.x-p.vx*t,s.y+s.vy*t-p.y-p.vy*t)<6) evade=true;
+  }
+  return {x,y,fire:true,missile:true,special:true,roll:evade,boost:evade && !!p.rollCd};
+}
+
+// Full playthroughs use only public input. No stats, enemies or balances
+// are modified here. Include environmental damage and hazard telegraphs.
 function play(stage, difficulty, craft, pilot) {
   const game = new Simulation(stage,difficulty,craft), p = game.player;
   const waves = [];
-  let input = {}, points = 0, bosses = 0;
+  let input = {}, points = 0, bosses = 0, phases=0, hazards=0;
   for (let tick=0; tick<60*180 && game.status==='playing'; tick++) {
     if (tick%9 === 0 && pilot) {
-      input = {x:Math.sin(game.time*1.1), y:Math.cos(game.time*1.1)*0.5, fire:true, missile:true, special:true};
+      input = controls(game);
     }
     game.step(dt, input);
     assert.ok(Math.abs(p.x)<=27 && Math.abs(p.y)<=16 && p.shield>=0 && p.hull>=0);
@@ -253,6 +365,8 @@ function play(stage, difficulty, craft, pilot) {
       if (event.type==='wave') waves.push(event.value);
       if (event.type==='kill' || event.type==='pickup') points += event.value;
       if (event.type==='kill' && event.kind==='boss') bosses++;
+      if (event.type==='phase') phases++;
+      if (event.type==='weather') hazards++;
     }
     if (game.status==='playing') game.events.length=0;
   }
@@ -263,6 +377,8 @@ function play(stage, difficulty, craft, pilot) {
     assert.equal(game.kills,15+stage);
     assert.equal(game.enemies.length,0);
     assert.equal(bosses,1);
+    assert.equal(phases,1);
+    assert.ok(hazards>0);
     assert.equal(count(game,'win'),1);
   } else {
     assert.equal(game.status,'lost');

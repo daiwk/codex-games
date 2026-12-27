@@ -2,6 +2,9 @@ import * as T from 'three';
 
 import {createOrdnance} from './ordnance.js';
 import {createBlasts} from './blasts.js';
+import {createEnemy} from './fleet.js';
+const hullRadius={fighter:4.5,heavy:6.6,boss:18};
+const fireColor=[0xff371b,0xff810e,0x75d6ff];
 const additive={transparent:true,depthWrite:false,toneMapped:false,blending:T.AdditiveBlending};
 function glowTexture(){
   const c=document.createElement('canvas');c.width=c.height=128;
@@ -44,17 +47,29 @@ export function createEffects(world){
   world.scene.add(root);
   const pools=new Map(),guns=createOrdnance(world,root),blasts=createBlasts(root);
   const library={...world.fleet,supply:supply(),rock:world.rock};
-  function take(key){
+  function take(type,stage){
+    const key=stage ? stage+':'+type : type;
     let pool=pools.get(key);
-    if(!pool)pools.set(key,pool={count:0,items:[]});
+    if(!pool) {
+      if(stage)library[key]=createEnemy(type,stage);
+      pools.set(key,pool={count:0,items:[]});
+    }
     const i=pool.count++;
     if(!pool.items[i]){
       const m=library[key].clone();
-      if(world.fleet[key]){
-        const flare=halo(0xff371b,1);
+      if(stage!==undefined){
+        const flare=halo(fireColor[stage],1);
         m.add(flare);
         m.userData.fire=flare;
-        m.children[0].material=m.children[0].material.clone();
+        const metal=m.children[0].material.clone();
+        m.traverse(part=>{
+          if(part.material?.isMeshStandardMaterial)part.material=metal;
+        });
+        if(type==='boss'){
+          m.userData.phase=m.getObjectByName('overdrive');
+          m.userData.rim=m.getObjectByName('orbit');
+          m.userData.iris=m.getObjectByName('iris');
+        }
       }
       root.add(m);pool.items.push(m);
     }
@@ -103,14 +118,41 @@ export function createEffects(world){
     guns.draw(g,lens);
     blasts.draw();
     for(const e of g.enemies){
-      const m=take(e.type);
+      const m=take(e.type,g.stage), boss=e.type==='boss', rage=boss && e.hp<=e.maxHp*.5;
+      const base=hullRadius[e.type];
+      const modelScale=(boss?1.04:1.1)*e.r/base;
+      m.scale.setScalar(modelScale);
       m.position.set(e.x,e.y,e.z);
-      m.rotation.set(.09-e.vy*.009,(p.x-e.x)/-e.z*.49,-e.vx*.031);
-      const f=m.userData.fire;
-      f.position.z=e.r*.8;
-      f.scale.setScalar(e.r*(.3+1.52*e.windup));
+      const roll=T.MathUtils.clamp(-e.vx*(boss ? .012 : .029),-.51,.51);
+      const pitch=T.MathUtils.clamp(.07-e.vy*.009,-.18,.28);
+      m.rotation.set(pitch,(p.x-e.x)/-e.z*.49,roll);
+      const {fire:f,phase,rim,iris}=m.userData;
+      f.position.z=base*(boss ? .68 : 1.04);
+      f.scale.setScalar(base*(.3+1.52*e.windup));
       f.material.opacity=e.windup*1.7;
-      m.children[0].material.emissive.setRGB(1,.245,.085).multiplyScalar(e.flash*(e.type==='boss'?.22:.47));
+      const metal=m.children[0].material;
+      metal.emissive.setRGB(1,.245,.085).multiplyScalar(e.flash*(boss ? .22 : .47));
+      if(boss){
+        phase.visible=rage;
+        const t=g.time;
+        const elapsed=rage ? Math.max(0,(g.waveAge??t)-(e.transition??0)) : 0;
+        if(rage){
+          const deployed=T.MathUtils.smoothstep(elapsed,0,.47);
+          const extent=.28+.72*deployed;
+          phase.scale.set(g.stage===1 ? 1 : extent,g.stage===0 ? 1 : extent,1);
+          const heat=.5+.5*Math.sin(t*8);
+          if(g.stage===2)metal.emissive.b+=.19+.1*heat;
+          else metal.emissive.r+=.08+.094*heat;
+          f.material.opacity+=.15+.32*heat;
+          phase.position.y=g.stage===1 ? .59*Math.sin(t*4) : 0;
+        }
+        if(rim){
+          rim.rotation.set(.23*Math.cos(t*.88),.24*Math.sin(t*.68),t*.38+elapsed*.56);
+          iris.rotation.set(.35*Math.sin(t*.73),-.39*Math.cos(t*.91),-t*.77-elapsed*.91);
+          iris.position.z=1.84;
+          phase.rotation.z=-t*.53;
+        }
+      }
     }
     for(const e of [...g.rocks,...g.pickups]){
       const m=take(e.type||'rock');

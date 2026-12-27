@@ -1,3 +1,5 @@
+import {sectors} from './sectors.js';
+import {createHullDamage} from './hull.js';
 import {createSpace} from './space.js';
 import {Simulation} from './sim.js';
 import {Sound} from './audio.js';
@@ -6,7 +8,7 @@ import {createHud,timeText} from './hud.js';
 import {ships,weapons,specials} from './arsenal.js';
 
 const $=id=>document.getElementById(id);
-const names=['近地拦截','赤星突围','星环要塞'],zones=['地球低轨道','火星碎石带','星环防卫区'];
+const names=sectors.map(s=>s.name);
 const ids=ships.map(s=>s.id),craftNames=ships.map(s=>s.name);
 const levels=['简单','普通','困难'];
 const read=(key,fallback)=>{try{return localStorage.getItem('orbit:v1:'+key)??fallback;}catch{return fallback;}};
@@ -22,11 +24,16 @@ function toggleHangar(value){
 }
 function showMenu(){
   g=null;setMode('menu');
-  fx.reset();world.reset();
+  fx.reset();hull.reset();world.reset();
   const best=Number(read(recordKey(),0));
   $('record').textContent=best?'最佳 '+timeText(best):'';
   $('number').textContent='任务 0'+(stage+1);
-  $('zone').textContent=zones[stage];
+  const region=sectors[stage];
+  $('zone').textContent=region.zone;
+  $('climate').textContent=region.weather;
+  $('climateIcon').setAttribute('href','#'+region.kind);
+  $('adversary').textContent=region.boss+' · '+region.bossClass;
+  $('brief').style.color='#'+region.color.toString(16).padStart(6,'0');
   $('name').textContent=names[stage];
   $('callsign').innerHTML='<strong>'+ids[craft]+'</strong> '+craftNames[craft];
   const s=ships[craft];
@@ -49,7 +56,7 @@ stage=choice(Number(params.get('stage'))-1,0);
 const initialCraft=params.has('craft')?Number(params.get('craft'))-1:Number(read('craft',7));
 craft=ships[initialCraft]?initialCraft:7;
 difficulty=choice(['easy','normal','hard'].indexOf(params.get('difficulty')),choice(+read('level',1),1));
-let muted=read('mute','0')==='1',lens=0,fx,hud,beforeHelp,finishDelay=0,last=0,carry=0;
+let muted=read('mute','0')==='1',lens=0,fx,hull,hud,beforeHelp,finishDelay=0,last=0,carry=0;
 let stickId=null,stickX=0,stickY=0,drag;
 const held=new Set(),taps=new Set();
 const keys={KeyA:'left',ArrowLeft:'left',KeyD:'right',ArrowRight:'right',KeyW:'up',ArrowUp:'up',KeyS:'down',ArrowDown:'down',
@@ -84,7 +91,7 @@ function prepare(stageId,craftId,level){
 function begin(){
   toggleHangar(false);
   g=new Simulation(stage,difficulty,craft);
-  setMode('playing');world.reset();fx.reset();hud.reset();
+  setMode('playing');world.reset();fx.reset();hull.reset();hud.reset();
   $('sector').textContent=names[stage];
   finishDelay=0;carry=0;
   sound.play({type:'launch'});
@@ -107,7 +114,9 @@ function dialog(kind){
   const best=Number(read(recordKey(),0));
   if(won&&(!best||g.time<best)){save(recordKey(),g.time);msg+='　新纪录';}
   else if(best)msg+='　最佳 '+timeText(best);
-  if(kind==='lost')msg+='\n试着边移动边射击，用翻滚躲开密集火力。';
+  const region=sectors[stage];
+  if(g.weatherDamage)msg+='\n'+region.weather+'累计损伤　'+Math.round(g.weatherDamage)+' 机体';
+  if(kind==='lost')msg+='\n'+(g.lastDamage===region.kind?region.tip+'。':'边移动边射击，用翻滚躲开密集火力。');
   $('report').textContent=msg;
 }
 function accept(){
@@ -247,14 +256,14 @@ function setupControls(){
 }
 function events(){
   for(const e of g.events){
-    world.impact(e);fx.trigger(e);hud.event(e,g);sound.play(e);
+    world.impact(e);fx.trigger(e);hull.trigger(e);hud.event(e,g);sound.play(e);
   }
   g.events.length=0;
 }
 function step(dt){
   if(mode==='menu'){clock+=dt;return;}
   if(mode!=='playing')return;
-  fx.tick(dt,g);hud.tick(dt);
+  fx.tick(dt,g);hull.tick(dt,g);hud.tick(dt);
   if(g.status==='playing'){
     g.step(dt,input());events();
   }else if((finishDelay+=dt)>.97)dialog(g.status);
@@ -262,7 +271,7 @@ function step(dt){
 function draw(dt){
   if(!g)world.menu(clock,stage,craft,spin,angle,hangar);
   else{
-    world.flight(g,dt,lens);fx.draw(g,lens);hud.draw(g);
+    world.flight(g,dt,lens);fx.draw(g,lens);hull.draw(g,lens);hud.draw(g);
     sound.update(mode==='playing'&&g.status==='playing',g.speed,g.player.boosting);
   }
   world.draw();
@@ -285,13 +294,13 @@ function animate(now){
   }
 }
 function textState(){
-  const info={ready:mode!=='loading',mode,hangar,roster:mode==='menu'?ids:undefined,weapon:ships[craft].weapon,special:ships[craft].special,stage:stage+1,mission:names[stage],craft:ids[craft],difficulty:levels[difficulty],muted,
+  const info={ready:mode!=='loading',mode,hangar,roster:mode==='menu'?ids:undefined,weapon:ships[craft].weapon,special:ships[craft].special,stage:stage+1,mission:names[stage],boss:sectors[stage].boss,weather:sectors[stage].weather,craft:ids[craft],difficulty:levels[difficulty],muted,
     bestSeconds:Number(read(recordKey(),0))||null,view:lens,hud:!document.body.classList.contains('clean')};
   if(g){
     const {time,status,speed,score,kills,wave,waves,waveTimer,player,rocks,pickups}=g;
-    Object.assign(info,{time,status,speed,score,kills,wave,waves,waveTimer,player,rocks,pickups,
+    Object.assign(info,{time,status,speed,score,kills,wave,waves,waveTimer,player,rocks,pickups,hazards:g.hazards,weatherDamage:g.weatherDamage,lastDamage:g.lastDamage,
       axes:'x right [-27,27], y up [-16,16], z negative ahead, meters. Align x/y with targets. Timers in seconds.',
-      enemies:g.enemies.map(({id,type,x,y,z,r,vx,vy,hp,maxHp,windup})=>({id,type,x,y,z,r,vx,vy,hp,maxHp,windup})),
+      enemies:g.enemies.map(({id,type,x,y,z,r,vx,vy,hp,maxHp,enraged,windup})=>({id,type,x,y,z,r,vx,vy,hp,maxHp,enraged,windup})),
       shots:g.shots.map(({type,weapon,x,y,z,vx,vy,vz,target})=>({type,weapon,x,y,z,vx,vy,vz,target}))});
   }
   return JSON.stringify(info,(key,v)=>typeof v==='number'?Math.round(v*100)/100:v);
@@ -301,7 +310,7 @@ async function init(){
   try{
     updateSound();
     world=await createSpace($('view'),text=>{$('status').textContent=text;});
-    fx=createEffects(world);hud=createHud(world.project);
+    fx=createEffects(world);hull=createHullDamage(world);hud=createHud(world.project);
     $('status').textContent='校准飞行系统';
     await new Promise(resolve=>requestAnimationFrame(resolve));
     world.menu(0,stage,craft,0,0);world.draw();

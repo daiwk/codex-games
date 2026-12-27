@@ -310,3 +310,35 @@ kbd{display:inline-block;border:1px solid #92acce70;background:#abc9ed12;border-
  .deploy{min-width:196px}
  #gunKey{display:none}
 }
+
+/* Mission conditions and the live avoidance cue use the same glyphs. */
+.mission h1{margin-bottom:.16em}
+#brief{display:flex;align-items:center;gap:.54em;font-size:clamp(13px,1.08vw,20px);margin:0 0 1.45em;letter-spacing:.09em;text-shadow:0 1px 5px #000,0 0 9px #020714}
+#brief svg{width:1.23em;height:1.23em;filter:drop-shadow(0 1px 3px #001)}
+#brief span{padding-left:1em;border-left:1px solid #aac6dd99;margin-left:.43em;line-height:1;color:#e7f1ff}
+#forecast{position:absolute;display:flex;align-items:center;justify-content:center;left:50%;top:13%;transform:translateX(-50%);gap:.66em;
+  color:#ffad67;background:linear-gradient(90deg,transparent,#180e0ae8 13% 87%,transparent);font-size:clamp(15px,1.28vw,24px);
+  padding:.52em 2em;white-space:nowrap;letter-spacing:.07em}
+#forecast svg{width:1.34em;height:1.34em}
+#forecast span{color:#fff;letter-spacing:0;font:bold 1em Arial,sans-serif;min-width:2.6em;text-align:center}
+#forecast b{padding-left:.78em;border-left:1px solid #ffffff4d}
+#forecast i{position:absolute;bottom:0;height:2px;background:linear-gradient(90deg,transparent,currentColor 14% 86%,transparent)}
+#forecast.clear{background:linear-gradient(90deg,transparent,#071c24ea 13% 87%,transparent);color:#74ffe3}
+#boss.enraged{color:#ffae79}
+#boss.enraged i{background:#ffc353;box-shadow:0 0 8px #f95224}
+@media(max-aspect-ratio:17/20){
+ #brief{font-size:12px;margin-bottom:1em}
+ #forecast{top:max(17%,112px);font-size:14px}
+ #feedback{top:max(25%,154px);font-size:13px}
+ #boss{width:62vw}
+}
+@media(max-height:540px) and (orientation:landscape){
+ #brief{font-size:11px;margin-bottom:.85em}
+ #forecast{top:14%;font-size:12px}
+ #feedback{font-size:12px;top:24%}
+}
+@media(max-width:480px) and (orientation:portrait){
+ .gauges{width:calc((100vw - 2 * var(--edge) - 106px) / 2);white-space:nowrap}
+ .gauges kbd,#special kbd{display:none}
+ #combatSkills #special{font-size:11px;gap:.35em;padding:.64em .5em;letter-spacing:0}
+}

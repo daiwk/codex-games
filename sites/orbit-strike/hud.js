@@ -1,3 +1,4 @@
+import {sectors,escapeHint} from './sectors.js';
 import {weapons,specials} from './arsenal.js';
 const $=id=>document.getElementById(id);
 const place=(el,{x,y})=>{el.style.transform='translate('+Math.round(x)+'px,'+Math.round(y)+'px) translate(-50%,-50%)';};
@@ -6,11 +7,12 @@ const bar=(el,value)=>{el.style.width=100*Math.max(0,Math.min(value,1))+'%';};
 const fmt=n=>String(n).padStart(2,'0');
 export const timeText=t=>fmt(Math.floor(t/60))+':'+fmt(Math.floor(t%60))+'.'+Math.floor(t%1*10);
 export function createHud(project){
-  let banner=0,feedback=0,danger=0;
+  let banner=0,feedback=0,danger=0,report=0;
   const labels=new Map();
   function reset(){
     labels.clear();$('markers').replaceChildren();
-    banner=feedback=danger=0;
+    banner=feedback=danger=report=0;
+    $('forecast').hidden=true;
   }
   function message(text,sub='',seconds=1.6){
     $('alerts').firstChild.textContent=text;
@@ -18,21 +20,36 @@ export function createHud(project){
     banner=seconds;
   }
   function event(e,g){
+    const region=sectors[g.stage];
     if(e.type==='wave'){
       if(e.value===1){
-        message('击退编队，摧毁指挥舰',matchMedia('(pointer:coarse)').matches?'左侧移动  ·  右侧开火':'WASD 移动   /   J 连射   /   K 导弹   /   L 特殊攻击   /   空格 翻滚',3.7);
-      }else message(e.value===g.waves?'指挥舰接近':'第 '+e.value+' 波来袭');
+        message('突破'+region.squad+'，摧毁「'+region.boss+'」',matchMedia('(pointer:coarse)').matches?'左侧移动  ·  右侧开火':'WASD 移动   /   J 连射   /   K 导弹   /   L 特殊攻击   /   空格 翻滚',2.1);
+      }else message(e.value===g.waves?'「'+region.boss+'」接近':'第 '+e.value+' 波来袭');
     }
-    if(e.type==='damage')danger=1;
-    if(e.type==='kill'||e.type==='pickup'){
+    if(e.type==='phase')message('「'+region.boss+'」进入第二阶段',['交叉扇射 · 翻滚穿过火线','连发爆裂弹 · 远离分裂点','聚能长矛 · 离开紫色瞄准线'][g.stage]);
+    if(e.type==='forecast')$('weatherIcon').setAttribute('href','#'+region.kind);
+    if(e.type==='damage'){
+      danger=1;
+      if(e.kind===region.kind){
+        $('feedback').textContent=region.weather+'  /  机体 −'+Math.ceil(e.hullLoss)+(e.kind==='lightning'?'    推进受扰':'');
+        $('feedback').style.color='#ff9f71';
+        report=feedback=1.34;
+      }
+    }
+    if(e.type==='evade' && !report){
+      $('feedback').textContent='已避开'+region.weather;
+      $('feedback').style.color='#75f4e4';
+      report=feedback=.95;
+    }
+    if((!report && e.type==='kill')||e.type==='pickup'){
       const supply=e.type==='pickup';
-      $('feedback').textContent=(supply?'补给已回收':e.kind==='boss'?'指挥舰已摧毁':'击毁')+'  +'+e.value;
+      $('feedback').textContent=(supply?'补给已回收':e.kind==='boss'?region.boss+'已摧毁':'击毁')+'  +'+e.value;
       $('feedback').style.color=supply?'#6bffbd':'#ffbf78';
       feedback=1.25;
     }
   }
   function tick(dt){
-    banner=Math.max(0,banner-dt);feedback=Math.max(0,feedback-dt);danger=Math.max(0,danger-dt*2.3);
+    report=Math.max(0,report-dt);banner=Math.max(0,banner-dt);feedback=Math.max(0,feedback-dt);danger=Math.max(0,danger-dt*2.3);
   }
   function marker(id){
     let el=labels.get(id);
@@ -45,9 +62,23 @@ export function createHud(project){
   }
   function draw(g){
     const p=g.player,active=new Set();
+    const region=sectors[g.stage],h=g.hazards[0];
+    const warning=$('forecast');
+    const show=h && (h.eta>0 || h.kind==='sand' && h.impacts<3);
+    warning.hidden=!show;
+    if(show){
+      const active=h.eta<=0;
+      warning.classList.toggle('clear',!h.inside);
+      setText(warning.querySelector('strong'),region.weather);
+      setText(warning.querySelector('span'),active?(h.inside?'侵蚀中':'过境中'):Math.max(.1,h.eta).toFixed(1)+' s');
+      setText(warning.querySelector('b'),!h.inside?'安全区':escapeHint(h,p));
+      bar(warning.querySelector('i'),active?1+h.eta/h.duration:h.eta/h.warning);
+    }
     const boss=g.enemies.find(e=>e.type==='boss');
     $('boss').hidden=!boss;
     if(boss){
+      setText($('boss').querySelector('b'),region.boss+'　'+(boss.enraged?'Ⅱ · 过载':region.bossClass));
+      $('boss').classList.toggle('enraged',!!boss.enraged);
       bar($('boss').querySelector('i'),boss.hp/boss.maxHp);
       setText($('boss').querySelector('span'),Math.ceil(boss.hp/boss.maxHp*100)+'%');
     }
@@ -70,7 +101,7 @@ export function createHud(project){
     bar($('energy'),p.energy/100);bar($('reload'),1-p.reload/p.reloadTime);
     $('hullBar').style.background=p.hull<p.maxHull*.33?'#ff5538':'';
     $('damage').style.opacity=danger;
-    $('alerts').style.opacity=Math.min(1,banner*2);
+    $('alerts').style.opacity=show?0:Math.min(1,banner*2);
     $('feedback').style.opacity=Math.min(1,feedback*3);
     place($('reticle'),project(p.x,p.y,-100));
     $('reticle').classList.toggle('locked',p.target!==null);

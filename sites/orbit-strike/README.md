@@ -4,7 +4,7 @@
 
 ![九架战机与日冕的机体参数](screenshots/hangar.jpg)
 
-[链式电弧](screenshots/combat.jpg) · [蜂群齐射](screenshots/swarm.jpg) · [聚能光束](screenshots/beam.jpg) · [火星碎石带](screenshots/mars.jpg) · [星环防卫区](screenshots/rings.jpg) · [指挥舰](screenshots/boss.jpg)
+[链式电弧](screenshots/combat.jpg) · [蜂群齐射](screenshots/swarm.jpg) · [聚能光束](screenshots/beam.jpg) · [火星碎石带](screenshots/mars.jpg) · [星环防卫区](screenshots/rings.jpg)
 
 ## 启动
 
@@ -16,6 +16,23 @@ python3 play.py --game orbit
 
 本地启动需要 Python 3.9+，浏览器需支持 WebGL 2，建议开启硬件加速。网页、模型、音效和贴图都在本地，无需额外安装依赖。浏览器加载 ES 模块需要 HTTP 服务，直接双击 HTML 无法运行。终端按 Ctrl+C 停止服务。
 
+## 三个战区
+
+| 任务 | 敌方编队 | 旗舰与第二阶段 | 环境避险 |
+| --- | --- | --- | --- |
+| 近地拦截 | 赤翼截击群交替掠过，护航机从两侧夹击 | 「苍穹号」展开翼炮，扇射升级成交叉火网 | 电离雷暴锁定圆形区域，在 2.2 秒内离开雷圈。中雷时最多损失 24 点推进能量 |
+| 赤星突围 | 赤砂矿卫队轮流俯冲，重弹在接近时分裂 | 「熔炉号」升起散热阵列，压低舰身投射双排爆裂弹 | 赤砂风暴封锁纵向通道，2.35 秒后连续侵蚀三次。向左或向右飞出沙墙，等最后一阵掠过 |
+| 星环要塞 | 棱镜机群沿倾斜轨道盘旋，螺旋弹在前半程追踪 | 「虚空之瞳」加速转动双环，同时释放螺旋弹幕与三束激光。离开紫色瞄准线 | 冰晶洪流横穿航道，2 秒内爬升或下潜，避免被冰晶正面撞击 |
+
+| 近地拦截 | 赤星突围 | 星环要塞 |
+| --- | --- | --- |
+| ![苍穹号展开翼炮](screenshots/boss.jpg) | ![熔炉号过载](screenshots/foundry.jpg) | ![虚空之瞳](screenshots/iris.jpg) |
+| ![电离雷暴](screenshots/lightning.jpg) | ![赤砂风暴](screenshots/sand.jpg) | ![冰晶洪流](screenshots/ice.jpg) |
+
+倒计时开始后危险区的位置固定。橙色箭头提示逃离方向，绿色「安全区」表示已离开本次天气的影响范围。三种环境伤害都有一部分直接损伤机体。翻滚可避开击中的瞬间，加力可降低伤害。风暴中途飞回沙墙仍然会受损。
+
+受损部位会留下灼痕，严重时会冒火星、跳电弧和拖烟。拾取绿色补给后机体耐久恢复，损伤效果也随之减轻。暂停和结算页会显示本次环境造成的机体损伤总量。
+
 ## 第一次出击
 
 - 按 **G** 打开战机库，点击机型或按 **1–9** 选机。首次进入默认驾驶「日冕」，下次会沿用你选择的战机。按 **Enter** 直接起飞。
@@ -24,7 +41,7 @@ python3 play.py --game orbit
 - 有敌机时按 **L** 释放特殊武器，冷却 9 秒。想集中火力打指挥舰就选聚能光束，想分头追击多架敌机就选蜂群齐射，敌人聚集时可以用雷霆风暴连续放电。特殊武器不消耗追踪导弹。
 - 敌机蓄光后会向你所在的位置开火，及时横移。按住 **Shift** 加力可提高航速和横移速度，并减少 40% 伤害。耗尽后要等能量回到 25% 才能再用。
 - 看到橙色「闪避」提示，横移或按 **空格** 翻滚。翻滚期间有 0.55 秒保护，冷却 2.6 秒。脱离伤害 3.8 秒后，护盾开始恢复。每波间隙对准绿色补给飞过，可修复机体、恢复护盾并补充一枚导弹。
-- 消灭全部四波敌舰，包括最后一波的指挥舰和护航机。指挥舰受损后会增加弹幕密度。结算页显示击毁数、得分和用时。每个关卡、难度及战机组合的最快通关时间分别保存在当前浏览器，换端口后纪录不互通。
+- 消灭全部四波敌舰，包括最后一波的旗舰和护航机。旗舰耐久降至 50% 时进入第二阶段。结算页显示击毁数、得分和用时。每个关卡、难度及战机组合的最快通关时间分别保存在当前浏览器，换端口后纪录不互通。
 
 ## 操作
 
@@ -65,9 +82,9 @@ python3 play.py --game orbit
 
 ## 开发与资源
 
-- `main.js` 管理输入、菜单和存档，`sim.js` 按每秒 60 步模拟战斗。`arsenal.js` 定义战机性能和装备，战机和舰队由 `fighter.js` 和 `fleet.js` 生成。`space.js` 负责摄像机、灯光和轨道环境，`ordnance.js` 绘制武器轨迹，`blasts.js` 处理爆炸，`effects.js` 管理战斗特效与护盾，`hud.js` 负责战斗仪表。引擎与战斗音效由 `audio.js` 实时合成。
+- `main.js` 管理输入、菜单和存档，`sim.js` 按每秒 60 步模拟战斗。`arsenal.js` 定义战机性能和装备，战机和舰队由 `fighter.js` 和 `fleet.js` 生成。`space.js` 负责摄像机、灯光和轨道环境，`ordnance.js` 绘制武器轨迹，`blasts.js` 处理爆炸，`effects.js` 管理战斗特效与护盾，`hud.js` 负责战斗仪表。`sectors.js` 定义战区、危险区域和伤害，`weather.js` 渲染风暴与闪电，`hull.js` 绘制机身灼痕和烟迹。引擎与战斗音效由 `audio.js` 实时合成。
 - 本地 [Three.js](https://threejs.org/) 及加载器沿用《风暴越境》所带版本，附 [MIT 许可](vendor/three-LICENSE.txt)。小行星使用同一游戏的岩石资源，取自 Rico Cilliers 制作的 [Poly Haven Boulder 01](https://polyhaven.com/a/boulder_01)，使用 [CC0](https://polyhaven.com/license) 许可。行星远景由内置 image_gen 生成，见[三张贴图与提示词](tools/plates.md)。
 - 浏览器查询参数支持 `?stage=2&craft=1&difficulty=hard`。关卡可填 1 至 3，战机可填 1 至 9，难度为 easy、normal、hard。使用 `?manual=1` 暂停自动计时，再调用 `window.advanceTime(ms)` 推进和 `window.render_game_to_text()` 读取状态。
-- 在仓库根目录运行 `node sites/orbit-strike/tools/test-sim.mjs`（Node 22+）测试九架战机在三关和三档难度下的 81 种通关组合，以及战败、重放和武器逻辑。修改运行文件后用 `python3 sites/orbit-strike/tools/manifest.py` 更新清单，再用 `python3 play.py --game orbit --check` 校验。
+- 在仓库根目录运行 `node sites/orbit-strike/tools/test-sim.mjs`（Node 22+）测试九架战机在三关和三档难度下的 81 种通关组合，以及战败、重放和武器逻辑。用 `node sites/orbit-strike/tools/test-weather.mjs` 检查预警、闪避、穿盾伤害与致命撞击。修改运行文件后用 `python3 sites/orbit-strike/tools/manifest.py` 更新清单，再用 `python3 play.py --game orbit --check` 校验。
 - 运行 `python3 sites/orbit-strike/tools/build-site.py` 会校验并复制清单内的运行文件到 `sites/orbit-strike/dist/`，可由静态服务器直接托管。
 - 美术参考了 [ILM 对《星球大战外传：侠盗一号》太空战的制作访谈](https://www.ilm.com/rogue-one-scarif-star-wars-interview-knoll-leo-falls-ellis/)和 [Wētā Digital 对《复仇者联盟》的视效访谈](https://www.artofvfx.com/the-avengers-guy-williams-superviseur-vfx-weta-digital/)。战机、舰队和武器效果均为本游戏原创。

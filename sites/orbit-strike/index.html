@@ -12,6 +12,9 @@
 <body data-mode="loading">
 <canvas id="view" aria-label="星轨突袭 3D 太空作战"></canvas>
 <svg class="defs" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><defs>
+<symbol id="lightning" viewBox="0 0 24 24"><path d="M14 2 4 14h7l-1 8 10-12h-7z"/></symbol>
+<symbol id="sand" viewBox="0 0 24 24"><path d="M2 8h10a3 3 0 1 0-3-3M2 12h17a3 3 0 1 0-3-3M4 16h9a3 3 0 1 1-3 3"/></symbol>
+<symbol id="ice" viewBox="0 0 24 24"><path d="M12 2v20M3.4 7l17.2 10m0-10L3.4 17M9 4l3 3 3-3m-6 16 3-3 3 3M3 10l4-1-1-4m12 14-1-4 4-1M6 19l1-4-4-1M21 10l-4-1 1-4"/></symbol>
 <symbol id="mark" viewBox="0 0 76 64">
  <path fill="currentColor" d="M11 55 44 1l13 40-16-13zm29-23 20 13 4 14-25-15-19 10z"/>
  <path fill="var(--fire)" d="M29 21C-6 41-2 55 43 36c13-6 24-14 26-18 2-3-3-4-13-2 23-7 24 2 2 16C7 63-22 50 29 21Z"/>
@@ -61,6 +64,7 @@
  <section class="mission">
   <div class="eyebrow"><span id="number"></span><em></em><span id="zone"></span><small id="record"></small></div>
   <h1 id="name"></h1>
+  <div id="brief"><svg><use id="climateIcon"/></svg><strong id="climate"></strong><span id="adversary"></span></div>
   <div id="stages" role="group" aria-label="任务选择">
    <button title="1 · 近地拦截" aria-label="近地拦截"><img src="assets/earth.webp" alt=""><b>01</b></button>
    <button title="2 · 赤星突围" aria-label="赤星突围"><img src="assets/mars.webp" alt=""><b>02</b></button>
@@ -89,6 +93,7 @@
  <div id="boss"><div><b>敌方指挥舰</b><span></span></div><div class="meter"><i></i></div></div>
  <div id="reticle"><svg><use href="#aim"/></svg></div>
  <div id="markers"></div>
+ <div id="forecast" hidden><svg><use id="weatherIcon"/></svg><strong></strong><span></span><b></b><i></i></div>
  <div id="alerts"><strong></strong><div></div></div>
  <div id="feedback"></div>
  <div id="damage"></div>
@@ -115,7 +120,7 @@
   <h2 id="title"></h2>
   <div id="report"></div>
   <div id="guide">
-   <p>战机自动前进。移动准星靠近敌机，出现锁定框后持续开火。击退编队并摧毁指挥舰即可过关。</p>
+   <p>战机自动前进，移动准星锁定目标并开火。击退四波舰队，摧毁旗舰。旗舰耐久降至一半时会改变攻击方式。</p>
    <div class="keymap">
     <div><kbd>W A S D</kbd>或方向键移动</div><div><kbd>J</kbd>或左键连射</div>
     <div><kbd>Shift</kbd>加力推进</div><div><kbd>K</kbd>或右键导弹</div>
@@ -126,7 +131,7 @@
     <div><kbd>F / M</kbd>全屏 / 静音</div><div><kbd>H</kbd>隐藏仪表</div>
    </div>
    <p class="touch-help">左手拖动摇杆控制方向，右手按住开火，点亮色技能键释放特殊攻击。横屏视野更好。</p>
-   <p>特殊攻击每 9 秒充能一次，敌机出现后即可释放。导弹自动补充。横移躲避红色炮火，翻滚可穿过岩石。收集绿色补给修复战机。</p>
+   <p>环境伤害可穿透护盾。倒计时结束前离开雷圈、横移避开沙墙、升降躲过冰带。翻滚期间可免伤，绿色补给可修复战机。导弹自动补充，特殊攻击冷却 9 秒。</p>
   </div>
   <div class="choices">
    <button id="accept" class="primary"></button><button id="retry">重试</button><button id="back">返回机库</button>

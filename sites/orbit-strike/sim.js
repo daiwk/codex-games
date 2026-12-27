@@ -1,3 +1,4 @@
+import {advanceWeather} from './sectors.js';
 import {ships} from './arsenal.js';
 
 // Coordinates are player-relative along Z. The ship advances toward -Z while
@@ -31,8 +32,8 @@ const levels = [
 // formation always includes a command ship with two flanking escorts.
 const formations = [
   ['FFF',  'FFHF',  'FHFHF', 'FBF'],
-  ['FFFF', 'HFHF',  'FHFFH', 'HBF'],
-  ['FHFF', 'FHFFH', 'HFHHF', 'HBH'],
+  ['FHHF', 'HFHF',  'HHFFH', 'HBH'],
+  ['FFHF', 'HFFFH', 'FHHHF', 'HBH'],
 ];
 const classes = {
   F: { type:'fighter', r:4.5, hp:170, interval:3.4, damage:16, points:150 },
@@ -64,6 +65,9 @@ export class Simulation {
     this.wave = 0;
     this.waves = formations[stage].length;
     this.waveTimer = this.waveAge = 0;
+    this.hazardTimer = 2.05;
+    this.hazards = [];
+    this.weatherDamage = 0;
     this.rockTimer = stage === 1 ? 2.8 : 5;
     this.nextId = 1;
     this.seed = 8131 + stage;
@@ -103,14 +107,17 @@ export class Simulation {
     for (let i=0; i<line.length; i++) {
       const spec = classes[line[i]];
       const boss = spec.type === 'boss';
-      const hp = Math.round((spec.hp + (boss ? 300*this.stage : 0)) * this.level.hp);
+      const hp = Math.round((spec.hp + (boss ? 260*this.stage : 0)) * this.level.hp);
       const slot = 2*i/(line.length-1) - 1;
       const enemy = {
         ...spec, hp, maxHp:hp, id:this.nextId++, slot, index:i,
         x:0, y:0, z:0, vx:0, vy:0, vz:0, flash:0, windup:0, volley:0,
         cd:1.3 + ((i+1) % line.length)*0.43 + (this.wave === 1 ? 0 : 0.8),
-        phase:i*1.7 + this.wave*0.9, escort:last && !boss,
+        phase:i*1.7 + this.wave*0.9, escort:last && !boss, enraged:false,
+        orbit:TAU*i/line.length, firstDrop:1.7 + ((i+1) % line.length)*0.59,
       };
+      // Martian miners release bombs at the bottom of each dive.
+      if (this.stage === 1 && !boss) enemy.cd = enemy.firstDrop;
       this.path(enemy, 0);
       this.enemies.push(enemy);
     }
@@ -122,9 +129,45 @@ export class Simulation {
     const t = this.waveAge;
     const dive = this.wave === 1 ? 0 : Math.max(0, 1 - t/1.7)**2;
     if (e.type === 'boss') {
-      e.x = 11 * Math.sin(t*0.44);
-      e.y = 4 + 6 * Math.cos(t*0.62);
-      e.z = -124 - 20 * Math.sin(t*0.36) - dive*130;
+      // Ease into the second approach instead of teleporting at half hull.
+      const elapsed = e.enraged ? t-e.transition : 0;
+      const push = Math.min(1,elapsed/1.2);
+      if (this.stage === 0) {
+        e.x = 8*Math.sin(t*0.6) + push*3*Math.sin(2*elapsed);
+        e.y = 4 + 4*Math.cos(t*0.72);
+        e.z = -90 - 9*Math.sin(t*0.75) + push*16;
+      } else if (this.stage === 1) {
+        e.x = 5*Math.sin(t*0.53);
+        e.y = 7 + 3*Math.cos(t*0.56) - push*6*Math.sin(elapsed*1.4);
+        e.z = -97 + 5*Math.cos(t*0.56) + push*(14+10*Math.sin(elapsed*1.4));
+      } else {
+        const angle = t*0.64 + elapsed*0.55;
+        e.x = 6*Math.cos(angle);
+        e.y = 5 + 5*Math.sin(angle);
+        e.z = -86 - 6*Math.cos(angle*1.6) + push*16;
+      }
+      e.z -= dive*120;
+    } else if (e.escort) {
+      // Hold a clear firing lane for the capital ship, even during its rush.
+      const a = 1.1*t + e.phase;
+      e.x = slot*(32 + Math.sin(a)) + (this.stage === 0 ? 5*Math.sin(t*0.6) : 0);
+      e.y = 3 + 9*Math.cos(a);
+      e.z = -56 - 8*Math.sin(a) - dive*100;
+    } else if (this.stage === 1) {
+      // A stepped line of independent bombing runs. Lateral spacing is
+      // wider than two armored hulls even when two ships climb together.
+      const cycle = e.interval*this.level.interval*1.15;
+      const drop = ((1 + Math.cos(TAU*(t-e.firstDrop)/cycle))*0.5)**2;
+      e.x = slot*28 + 4*Math.sin(t*0.73);
+      e.y = 11 - 16*drop + 2*Math.sin(t+phase);
+      e.z = -103 + 46*drop - dive*86;
+    } else if (this.stage === 2) {
+      // One inclined, rotating ring, with the low ship darting forward.
+      const a = e.orbit + t*(this.wave%2 ? 0.85 : -0.92);
+      const dart = ((1-Math.sin(a))*0.5)**4;
+      e.x = (22 + 15*dive)*Math.cos(a);
+      e.y = 3 + (13 + 8*dive)*Math.sin(a);
+      e.z = -99 + 40*dart + 7*Math.cos(a) - dive*108;
     } else {
       const fast = e.type === 'fighter';
       const turn = t * (fast ? 0.96 : 0.58);
@@ -132,16 +175,15 @@ export class Simulation {
       // formation together as individual fighters break out of line.
       const side = e.index % 2 ? -1 : 1;
       const sweep = 8*Math.sin(0.80*t);
-      e.x = slot*(e.escort ? 25 : 20) + sweep + Math.sin(turn + phase)*(fast ? 4 : 3) + dive*slot*17;
+      e.x = slot*20 + sweep + Math.sin(turn + phase)*(fast ? 4 : 3) + dive*slot*17;
       e.y = 2 + side*6 + Math.cos(1.15*turn + phase)*(fast ? 7 : 5) + dive*side*11;
-      e.z = e.escort ? -69 - 8*Math.cos(turn + phase) - dive*119
-        : -105 - side*17 - 9*Math.cos(turn*0.65 + phase) - 13*Math.sin(0.62*t) - dive*115;
+      e.z = -93 - side*17 - 9*Math.cos(turn*0.65 + phase) - 10*Math.sin(0.62*t) - dive*115;
       // Open with a clear target above the nose and two wider wingmen.
       if (this.wave === 1 && t < 5) {
         const entry = (1-t/5)**2;
         e.x += (slot*32 - e.x)*entry;
         e.y += ((Math.abs(slot) < 0.5 ? 7 : slot*7+2) - e.y)*entry;
-        e.z += ((Math.abs(slot) < 0.5 ? -83 : -105) - e.z)*entry;
+        e.z += ((Math.abs(slot) < 0.5 ? -73 : -96) - e.z)*entry;
       }
     }
     if (dt) {
@@ -223,6 +265,12 @@ export class Simulation {
     e.hp = Math.max(0, e.hp - value);
     e.flash = 1;
     this.emit('hit', e, value, weapon);
+    if (e.type === 'boss' && !e.enraged && e.hp <= e.maxHp*0.5) {
+      e.enraged = true;
+      e.transition = this.waveAge;
+      if (!e.lances) e.cd = Math.min(e.cd,0.6);
+      this.emit('phase',e,2);
+    }
     if (!e.hp) {
       this.score += e.points;
       this.kills++;
@@ -357,45 +405,155 @@ export class Simulation {
     }
   }
 
+  enemyShot(weapon, origin, tx, ty, vz, damage, r) {
+    const {x,y,z} = origin;
+    const eta = -z/vz;
+    const shot = {
+      id:this.nextId++, type:'enemy', weapon, age:0, x,y,z,
+      vx:(tx-x)/eta, vy:(ty-y)/eta, vz, r, damage:Math.round(damage*this.level.damage),
+    };
+    this.shots.push(shot);
+    return shot;
+  }
+
+  intercept(e, tx, ty) {
+    const boss = e.type === 'boss';
+    const angle = e.volley%2 ? Math.PI/2 : 0;
+    // The command ship opens with alternating fans. In the second phase,
+    // crossed diagonals leave four wedges of safe space between the arms.
+    const fan = (theta, radius, center) => {
+      for (let i=-radius; i<=radius; i++) {
+        if (!center && !i) continue;
+        const origin = {x:e.x + i*e.r*0.35,y:e.y,z:e.z + e.r*0.4};
+        this.enemyShot('bolt',origin, tx+9*i*Math.cos(theta),ty+9*i*Math.sin(theta),
+          this.level.speed+(boss ? 8 : 0),e.damage,boss ? 1.2 : 0.8);
+      }
+    };
+    if (e.enraged) {
+      fan(Math.PI/4,2,true);
+      fan(-Math.PI/4,2,false);
+    } else if (boss) fan(angle,1,true);
+    else if (e.type === 'heavy') fan(angle,1,false);
+    else fan(0,0,true);
+    return e.interval*(e.enraged ? 0.79 : 1)*(0.86 + this.random()*0.28);
+  }
+
+  bombard(e, tx, ty) {
+    const boss = e.type === 'boss';
+    const columns = boss ? 3 : e.type === 'heavy' ? 2 : 1;
+    for (let row=0; row<(e.enraged ? 2 : 1); row++) {
+      for (let i=0; i<columns; i++) {
+        const lane = i - Math.floor(columns/2);
+        const slot = i - (columns-1)*0.5;
+        const origin = {x:e.x+slot*e.r*0.76,y:e.y-1,z:e.z+2};
+        const x = tx + lane*12 + row*6;
+        const y = ty + row*(e.volley%2 ? -5 : 5);
+        const vz = this.level.speed*(row ? 0.51 : 0.74);
+        const bomb = this.enemyShot('bomb',origin,x,y,vz,e.damage,1.8);
+        // A ballistic arc carries the shell over the target. Its fragments
+        // continue toward fixed coordinates, never re-aim at the player.
+        bomb.vy += 17;
+        bomb.gravity = 34*vz/-origin.z;
+        bomb.fuse = -origin.z/vz*0.54;
+        bomb.tx = x;
+        bomb.ty = y;
+        bomb.vertical = boss || e.volley%2===0;
+      }
+    }
+    return boss ? (e.enraged ? 2.25 : 2.55) : e.interval*1.15;
+  }
+
+  split(bomb) {
+    for (const spread of [-8,0,8]) {
+      const tx = bomb.tx + (bomb.vertical ? 0 : spread);
+      const ty = bomb.ty + (bomb.vertical ? spread : 0);
+      this.enemyShot('shard',bomb,tx,ty,bomb.vz*1.24,bomb.damage/this.level.damage,0.9);
+    }
+    this.emit('split',{...bomb,type:'bomb'});
+  }
+
+  prism(e, tx, ty) {
+    const boss = e.type === 'boss';
+    const count = boss ? (e.enraged ? 7 : 5) : e.type === 'heavy' ? 2 : 1;
+    for (let i=0; i<count; i++) {
+      const a = TAU*i/Math.max(1,count-1) + e.volley*0.7;
+      const width = i ? e.r*0.67 : 0;
+      const spread = i ? 11 : 0;
+      const origin = {x:e.x + width*Math.cos(a), y:e.y + width*Math.sin(a), z:e.z+1};
+      const x = tx + spread*Math.cos(a), y = ty + spread*Math.sin(a);
+      const s = this.enemyShot('spiral',origin,x,y,this.level.speed*0.8,e.damage*0.8,1.02);
+      Object.assign(s,{angle:a,origin,tx:x,ty:y,dx:x-this.player.x,dy:y-this.player.y,eta:-s.z/s.vz});
+    }
+  }
+
   barrage(e) {
     const p = this.player;
-    const error = this.level.accuracy;
-    // Veteran crews alternate direct shots with leading shots. The aim
-    // freezes as soon as a bolt leaves the muzzle so braking still works.
-    const lead = this.difficulty === 2 && e.volley % 2 ? 0.6 : 0.12;
-    const tx = clamp(p.x + p.vx*lead, -27, 27) + error*(this.random()*2-1);
-    const ty = clamp(p.y + p.vy*lead, -16, 16) + error*(this.random()*2-1);
-    const boss = e.type === 'boss';
-    const burning = boss && e.hp/e.maxHp < 0.45;
-    const count = boss ? (burning ? 5 : 3) : e.type === 'heavy' ? 2 : 1;
-    const angle = boss ? e.volley*Math.PI/(this.stage + 2) : 0;
-    for (let i=0; i<count; i++) {
-      const slot = i - (count-1)/2;
-      const x = e.x + slot*e.r*0.38, y = e.y, z = e.z + e.r*0.4;
-      const vz = this.level.speed + (boss ? 8 : 0);
-      const eta = -z / vz;
-      const spread = boss ? slot*9 : i*7;
-      const vx = (tx - x + spread*Math.cos(angle))/eta;
-      const vy = (ty - y + spread*Math.sin(angle))/eta;
-      this.shots.push({
-        id:this.nextId++, type:'enemy', x,y,z,vx,vy,vz, r:boss ? 1.25 : 0.85,
-        damage:Math.round(e.damage*this.level.damage),
-      });
+    // The warning and actual lances share the exact same line. At launch
+    // there is still flight time left to dodge by rolling or strafing.
+    if (e.lances) {
+      for (const line of e.lances) {
+        this.enemyShot('lance',line,line.tx,line.ty,this.level.speed*1.7,e.damage,1.1);
+      }
+      e.lances = null;
+      e.cd = this.level.interval*(e.enraged ? 0.76 : 1.12);
+    } else {
+      const error = this.level.accuracy;
+      const lead = this.difficulty === 2 && e.volley%2 ? 0.55 : 0.12;
+      const tx = clamp(p.x + p.vx*lead, -27, 27) + error*(this.random()*2-1);
+      const ty = clamp(p.y + p.vy*lead, -16, 16) + error*(this.random()*2-1);
+      if (this.stage === 0) e.cd = this.intercept(e,tx,ty)*this.level.interval;
+      if (this.stage === 1) e.cd = this.bombard(e,tx,ty)*this.level.interval;
+      if (this.stage === 2) {
+        const boss = e.type === 'boss';
+        const charge = (boss && (e.enraged || e.volley%2)) || (e.type==='heavy' && e.volley%2);
+        if (!charge || e.enraged) this.prism(e,tx,ty);
+        if (charge) {
+          e.lances = [];
+          for (const offset of e.enraged ? [-12,0,12] : [0]) {
+            const line = {x:e.x,y:e.y,z:e.z+1,tx:tx+offset,ty};
+            e.lances.push(line);
+            this.ray('warning',line,{x:line.tx,y:line.ty,z:0},0.75);
+          }
+          e.cd = 0.75;
+          if (!e.enraged) return;
+        } else e.cd = e.interval*this.level.interval;
+      }
     }
     e.volley++;
-    e.cd = e.interval * this.level.interval * (burning ? 0.7 : 1) * (0.86 + this.random()*0.28);
     this.emit('enemyFire', e);
   }
 
-  damage(value, source) {
+  guideEnemyShot(s, dt) {
+    if (s.weapon==='bomb') s.vy -= s.gravity*dt;
+    if (s.weapon!=='spiral' || s.z>=0) return;
+    const f = s.age/s.eta;
+    // The spinning bolts can only steer through the first half of the trip.
+    // The contracting helix reaches its center at the player's plane.
+    if (f < 0.55) {
+      s.tx = approach(s.tx,this.player.x+s.dx,1.2,dt);
+      s.ty = approach(s.ty,this.player.y+s.dy,1.2,dt);
+    }
+    const a = s.angle + f*TAU;
+    const width = 6*Math.sin(Math.PI*f)**2;
+    s.vx = (s.origin.x + (s.tx-s.origin.x)*f + width*Math.cos(a)-s.x)/dt;
+    s.vy = (s.origin.y + (s.ty-s.origin.y)*f + width*Math.sin(a)-s.y)/dt;
+  }
+
+  damage(value, source, pierce=0) {
     const p = this.player;
-    if (p.invuln) return;
+    // Enemy i-frames absorb a salvo, not a scheduled environmental hit.
+    // A timed roll protects against both.
+    if (p.rollTime || (p.invuln && !pierce)) return;
     const amount = p.boosting ? Math.ceil(value*0.6) : value;
-    p.hull = Math.max(0, p.hull - Math.max(0, amount - p.shield));
-    p.shield = Math.max(0, p.shield - amount);
+    const blocked = Math.min(p.shield, amount - Math.ceil(amount*pierce));
+    const hullLoss = Math.min(p.hull, amount - blocked);
+    p.hull -= hullLoss;
+    p.shield -= blocked;
+    if (pierce) this.weatherDamage += hullLoss;
     p.regenDelay = 3.8;
     p.invuln = 0.42;
-    this.emit('damage', { ...p, type:source }, amount);
+    this.events.push({type:'damage',kind:source,x:p.x,y:p.y,z:p.z,value:amount,hullLoss});
+    this.lastDamage = source;
     if (!p.hull) {
       this.status = 'lost';
       this.emit('lose', p, this.score);
@@ -406,7 +564,8 @@ export class Simulation {
     const p = this.player;
     for (let i=this.shots.length-1; i>=0; i--) {
       const s = this.shots[i];
-      if (s.type !== 'enemy') s.age += dt;
+      s.age = (s.age || 0) + dt;
+      if (s.type === 'enemy') this.guideEnemyShot(s,dt);
       if (s.type === 'missile') {
         let e = this.enemies.find(o => o.id === s.target && o.z < s.z);
         if (!e) {
@@ -432,7 +591,10 @@ export class Simulation {
       s.z += s.vz*dt;
       let spent = s.z < -300 || s.z > 22;
       if (s.type === 'enemy') {
-        if (intersects(s, p, 3.1+s.r, 1.45+s.r, 3.5+s.r, dt)) {
+        if (s.weapon==='bomb' && s.age>=s.fuse) {
+          this.split(s);
+          spent = true;
+        } else if (intersects(s, p, 3.1+s.r, 1.45+s.r, 3.5+s.r, dt)) {
           this.damage(s.damage,'enemy');
           spent = true;
         }
@@ -521,6 +683,8 @@ export class Simulation {
     this.lock();
     this.shoot(input);
     this.flyShots(dt);
+    if (this.status !== 'playing') return;
+    advanceWeather(this,dt);
     if (this.status !== 'playing') return;
     this.debris(dt);
     if (this.status !== 'playing') return;

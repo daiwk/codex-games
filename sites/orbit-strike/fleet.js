@@ -127,8 +127,8 @@ class Yard {
   }
 
   // A segment of a revolved housing, with an optional bevel along both rims.
-  arc(hex,r,w,z,d,a0,a1,n,bevel=0) {
-    this.paint(hex);
+  arc(hex,r,w,z,d,a0,a1,n,bevel=0,layer=0) {
+    this.paint(hex,layer);
     const section = octagon([0,r,z,w,d,bevel]).filter((_,i)=>bevel || i%2===0);
     const at=t=>section.map(([radius,depth])=>[radius*COS(t),radius*SIN(t),depth]);
     let a=at(a0);
@@ -163,6 +163,14 @@ class Yard {
   lens(hex,x,y,z,r,n=16) {
     this.paint(hex,1);
     this.cap(circle(x,y,z,r,n));
+  }
+
+  // Luminous inlays follow the angled edges of the armour.
+  inlay(hex,points,z) {
+    this.paint(hex,1);
+    const p=points.map(([x,y])=>[x,y,z]);
+    this.cap(p);
+    this.cap(p,true);
   }
 
   halo(hex,x,y,z,w,h=w) {
@@ -304,6 +312,12 @@ function dreadnought(g) {
     for (let i=0;i<5;i++) g.box(SKIN,9,-4.5-i*.46,4.11,3.1-i*.31,.21,.25);
     g.loft(SKIN,[-5,4.92,-.1,1.65,8.4],[7.35,4.92,-.1,1.93,6.3]);
     g.box(RED,5.01,-.31,7.36,.47,4.59,.19);
+    // Twin scarlet pennants and a row of tracer lights above the bridge.
+    g.panel(JOINT,[[4,4],[7.44,12.62],[8.88,13.18],[8.31,3.83]],-8,-2.56);
+    g.panel(RED,[[4.5,5],[7.58,12.57],[8.34,12.73],[7.8,4.5]],-4,-2.45);
+    g.inlay(RED_HOT,[[5.76,6.59],[7.68,11.98],[7.31,7.59]],-2.39);
+    g.halo(RED_HOT,7.19,9.38,-2,3.7,8);
+    for(let i=0;i<4;i++) g.lamp(WHITE_HOT,7.46,5.27+i*.43,-2.26,.61,.16);
   }
 
   g.frame();
@@ -321,12 +335,283 @@ function dreadnought(g) {
   emitter(g,0,0,10.1,2.72);
 }
 
-export function createEnemy(type) {
+// Mars. Salvaged mining vehicles with rotary cutters, steel tracks, hazard
+// stripes and refractory orange armour around the open furnace chambers.
+const BRASS=0xf7ad2b, RUST=0xa34b1d, SOOT=0x372828, HEAT=0xff5509, MOLTEN=0xffbd37;
+
+function hazard(g,x,y,z,w,h) {
+  g.box(BRASS,x,y,z,w,h,.16);
+  for(let i=0;i<4;i++) {
+    const l=x-w*.5+i*w*.25;
+    g.panel(BLACK,[[l,y-h*.5],[l+w*.115,y-h*.5],
+      [l+w*.24,y+h*.5],[l+w*.125,y+h*.5]],z+.081,z+.1);
+  }
+}
+
+function cutter(g) {
+  g.loft(SOOT,[-3.84,0,0,2.88,3.6],[1.8,0,.25,4.34,3.71],[3.18,0,.17,3.2,2.81]);
+  g.loft(BRASS,[-2.85,0,1.18,2.78,2.8],[2.84,0,1.41,3.82,1.84],[3.64,0,1.24,2.73,1.07]);
+  g.box(BLACK,0,.39,3.28,2.99,.89,.43);
+  g.lamp(HEAT,0,.39,3.51,2.62,.48);
+  for(let i=-2;i<=2;i++) g.lamp(WHITE_HOT,i*.52,.39,3.54,.39,.22);
+  g.halo(HEAT,0,.39,3.56,5.82,2.32);
+  hazard(g,0,-.86,3.23,2.31,.52);
+  for(const s of [-1,1]) {
+    g.frame(0,s);
+    g.box(STEEL,2.72,.16,-.9,3.4,1.87,4.92);
+    g.loft(SOOT,[-3.73,3.44,.46,2.35,4],[2.1,3.42,.18,2.61,4.36]);
+    for(let i=0;i<8;i++) g.box(i%3?STEEL:SKIN,4.73,1.95-i*.53,.68,.63,.32,3.2);
+    g.loft(BRASS,[-2.96,3.55,.58,2.73,4.69],[.94,3.38,.45,2.76,4.82],
+      [2.46,3.49,.21,2.36,4.13]);
+    g.box(RUST,3.39,.23,2.49,2.34,2.92,.4);
+    g.cyl(BLACK,3.42,.21,2.1,2.96,1.38,1.22,12);
+    for(let j=0;j<3;j++) {
+      const z=2.96+.65*j,r=1.09-j*.31;
+      g.cyl(j===1?BRASS:SKIN,3.42,.21,z,z+.57,r,r-.36,8);
+      g.lens(j===2?WHITE_HOT:HEAT,3.42,.21,z+.6,r-.12,8);
+    }
+    g.halo(HEAT,3.42,.21,4.95,5.8);
+    // Concave claws are constructed from a hinge and a tapering tooth.
+    g.panel(RUST,[[2.13,-.86],[4.2,-1.61],[2.81,-3.18],[1.77,-2.61]],1.2,3.1);
+    g.panel(BRASS,[[2.47,-1.54],[4.15,-1.67],[2.79,-3.16],[2.02,-2.56]],2.9,3.46);
+    g.loft(EDGE,[3.38,2.38,-2.53,1.39,1.13],[4.19,1.78,-2.54,1.2,.94],
+      [5.35,.87,-1.71,.23,.3]);
+    g.box(SOOT,3.41,2.1,2.41,1.54,.54,.54);
+    g.lamp(MOLTEN,3.41,2.11,2.71,1.17,.22);
+  }
+}
+
+function bomber(g) {
+  g.loft(SOOT,[-5,0,.65,7.28,3.85],[1,0,1,8,4.1],[4.52,0,1.27,4.17,2.76]);
+  g.loft(BRASS,[-4.71,0,2.3,6.84,2.22],[2.62,0,2.7,6.61,2.53],[4.86,0,2.2,4.36,1.31]);
+  g.box(BLACK,0,1.1,4.41,4.37,1.08,.43);
+  for(let i=-3;i<=3;i++) g.lamp(i?MOLTEN:WHITE_HOT,i*.56,1.12,4.66,.4,.56);
+  g.halo(HEAT,0,1.12,4.68,7,3);
+  g.loft(RUST,[-4.8,0,-1.8,3.22,4.19],[2.89,0,-2.13,3.78,4.98],[4.18,0,-2.16,2.88,4.27]);
+  for(let i=0;i<5;i++) {
+    g.box(BLACK,0,-.69-i*.69,4.28,2.64,.46,.28);
+    g.lamp(i%2?HEAT:MOLTEN,0,-.69-i*.69,4.45,2.15,.17);
+  }
+  for(const s of [-1,1]) {
+    g.frame(0,s);
+    // Armoured side pontoons and a bank of nine open bomb tubes.
+    g.loft(STEEL,[-5.3,5.5,.52,4.21,5.93],[2.51,5.48,.29,4.86,6.58]);
+    g.loft(BRASS,[-5.46,5.6,2.94,4.86,2.04],[2.57,5.46,2.67,4.85,2.51],
+      [3.88,5.46,2.33,4.11,2.15]);
+    g.loft(SOOT,[-3.93,5.34,-1.31,4.81,5.27],[3.68,5.34,-1.29,4.85,5.08]);
+    hazard(g,5.38,2.39,3.88,3.74,.87);
+    g.box(BRASS,7.71,-1.21,.79,.63,4.41,6.41);
+    g.box(RUST,5.4,-3.81,1.56,4.79,.53,4.94);
+    for(let i=0;i<9;i++) {
+      const x=3.96+(i%3)*1.37,y=.07-Math.floor(i/3)*1.33;
+      g.cyl(SKIN,x,y,3.61,4.1,.65,.61,8);
+      g.cyl(BLACK,x,y,4.1,4.26,.51,.51,8);
+      g.lens(i%3?HEAT:MOLTEN,x,y,4.27,.31,8);
+      g.lens(WHITE_HOT,x,y,4.29,.12,8);
+    }
+    g.box(RUST,6.11,4.34,-1.29,1.97,1.14,4.1);
+    for(let i=0;i<4;i++)g.box(STEEL,5.43+i*.45,4.46,-.91,.24,1.24,3.61);
+  }
+}
+
+function foundry(g) {
+  // A floating strip mine, with a six-sided blast furnace at the centre.
+  g.loft(SOOT,[-11,0,.37,32,9.8],[.11,0,.46,42,10.5],[4,0,.43,38,9.2]);
+  g.loft(RUST,[-10,0,-1,15.4,17.5],[4.24,0,0,16.4,18.7],[7.58,0,0,13.46,16.1]);
+  g.box(JOINT,0,9.23,-1.6,10.6,2.46,7.4);
+  g.box(BRASS,0,10.32,-1.41,12,1.08,7.2);
+  for(let i=-7;i<=7;i++)g.lamp(i%2?WHITE_HOT:HEAT,.67*i,9.39,2.14,.5,.51);
+  for(const s of [-1,1]) {
+    g.frame(0,s);
+    g.box(BLACK,14.76,.18,.8,14.55,11.55,6.94);
+    g.box(RUST,21.88,.1,-2,2.74,9.17,10.5);
+    for(let i=0;i<4;i++) {
+      const x=9.16+i*3.72, z=6.91-i*.36;
+      // Turret collars, twin hot bores and retractable ore crushers.
+      g.loft(BRASS,[-7,x,3.87,3.53,5.44],[z,x,3.58,3.46,5.71,.26]);
+      g.loft(RUST,[-7,x,-3.08,3.52,6.66],[z-.26,x,-3.57,3.46,6.22]);
+      g.box(STEEL,x,.02,z-.33,3.55,5.84,1.2);
+      g.box(BLACK,x,.12,z+.31,3,4.86,.61);
+      for(const y of [-1.04,1.16]) {
+        g.cyl(SKIN,x,y,z+.63,z+1.42,1.19,.96,10);
+        g.cyl(BLACK,x,y,z+1.34,z+2.03,.74,.84,10);
+        g.lens(HEAT,x,y,z+2.05,.61,10);
+        g.lens(WHITE_HOT,x,y,z+2.07,.34,10);
+        g.halo(HEAT,x,y,z+2.14,4.47);
+      }
+      hazard(g,x,4.6,z+.14,3,.96);
+      g.box(SOOT,x,-4.62,z,2.71,2.6,.67);
+      for(let j=0;j<4;j++)g.lamp(HEAT,x,-3.87-.52*j,z+.36,2.26,.28);
+      g.loft(BRASS,[-3,x,-6.69,3.4,2.61],[z,x,-6.69,3.17,2.49],
+        [z+1.36,x,-7.56,1.76,.78]);
+      g.box(JOINT,x,6.96,-1.16,2.59,2.06,6.73);
+      for(let j=0;j<4;j++) g.box(SKIN,x-.93+.62*j,7.69,-1.16,.33,1.43,6.06);
+    }
+    g.box(BRASS,22.64,0,2.37,1.74,9.41,5.43);
+    for(let i=0;i<7;i++)g.box(STEEL,23.63,4.17-i*1.39,1.03,1.14,.81,5.16);
+  }
+  g.frame();
+  g.cyl(SOOT,0,0,7.41,8.35,8.37,7.84,6);
+  g.cyl(BRASS,0,0,8.34,9.26,7.7,7,6);
+  g.cyl(BLACK,0,0,9.26,9.48,6.66,6.51,6);
+  g.lens(HEAT,0,0,9.51,6.02,6);
+  g.lens(MOLTEN,0,0,9.55,4.68,6);
+  g.lens(WHITE_HOT,0,0,9.59,3.23,6);
+  for(let i=0;i<6;i++) {
+    g.frame(TAU*(i+.5)/6);
+    g.loft(STEEL,[9.6,5.31,0,3.45,2.14],[10.62,5.64,0,2.87,1.52]);
+    g.lamp(MOLTEN,5.45,0,10.65,1.6,.64);
+  }
+  g.frame();
+  g.halo(HEAT,0,0,11,26);
+  g.halo(MOLTEN,0,0,11.2,42,2.16);
+}
+
+// Saturn. Separated monolithic vanes orbit a faceted, luminous eye.
+const NIGHT=0x211735, IRIS=0x674298, PEARL=0xb299de, VIOLET=0xbe50ff, AQUA=0x21faff;
+
+function eye(g,r,z) {
+  g.cyl(NIGHT,0,0,z-r*1.85,z-r*.14,r*.81,r,12);
+  g.cyl(PEARL,0,0,z-r*.14,z,r,r*.91,12);
+  g.lens(VIOLET,0,0,z+.02,r*.86,12);
+  g.cyl(NIGHT,0,0,z+.04,z+r*.22,r*.76,r*.64,12);
+  g.lens(AQUA,0,0,z+r*.23,r*.61,16);
+  g.lens(COOL,0,0,z+r*.24,r*.44,16);
+  g.panel(NIGHT,[[0,r*.58],[-r*.16,0],[0,-r*.58],[r*.16,0]],z+r*.25,z+r*.28);
+  // Keep the slit silhouetted by placing the glow behind its front face.
+  g.halo(AQUA,0,0,z+r*.245,r*4.71,r*2.73);
+}
+
+function shard(g) {
+  g.panel(NIGHT,[[0,3.82],[-2.48,0],[0,-3.82],[2.48,0]],-2.77,1.16);
+  for(const s of [-1,1]) {
+    g.frame(0,s);
+    g.panel(IRIS,[[0,3.77],[2.37,0],[.77,0]],1.17,1.36);
+    g.panel(IRIS,[[.77,0],[2.37,0],[0,-3.77]],1.17,1.36);
+    g.inlay(VIOLET,[[0,3.77],[2.37,0],[1.88,0]],1.4);
+    g.panel(PEARL,[[1.29,-2.56],[1.99,-1.17],[.12,-3.69]],1.36,1.48);
+    g.panel(IRIS,[[2.09,2.88],[5.34,.52],[3.43,.28]],-1.72,1.81);
+    g.panel(IRIS,[[3.43,.28],[5.34,.52],[2.44,-2.11]],-1.72,1.81);
+    g.panel(NIGHT,[[3.22,1.87],[5.34,.52],[3.91,.37]],1.81,2.09);
+    g.panel(NIGHT,[[3.91,.37],[5.34,.52],[3.42,-1.09]],1.81,2.09);
+    g.inlay(AQUA,[[2.38,2.66],[5.28,.51],[4.32,.72]],2.11);
+    g.inlay(VIOLET,[[2.44,-2.11],[5.34,.52],[4.34,.07]],2.12);
+    g.halo(VIOLET,4.51,.42,2.16,2.82,4.32);
+  }
+  g.frame();
+  eye(g,1.64,2.37);
+}
+
+function scythe(g) {
+  g.loft(NIGHT,[-3,0,0,2.8,8.6,.48],[1.26,0,0,7.6,6.28,.46],
+    [3.23,0,0,4.62,4.16,.48]);
+  for(const s of [-1,1]) {
+    g.frame(0,s);
+    // Paired sickles with bright bladed tips, floating apart from the hull.
+    g.panel(IRIS,[[2.54,-1.62],[4.5,5.89],[7.21,1.81],[6.36,-2.34]],-3,.43);
+    g.panel(PEARL,[[4.5,5.89],[7.26,1.74],[6.24,-1.63],[5.48,1.81]],.43,1.31);
+    g.panel(NIGHT,[[3.15,-.72],[4.49,5.41],[5.42,1.69],[5.14,-2.76]],.48,1.44);
+    g.panel(IRIS,[[5.01,1.34],[7.19,1.49],[5.98,-3.06],[3.48,-6.49]],1.44,2.86);
+    g.panel(NIGHT,[[5.43,1.22],[6.75,1.29],[5.81,-3],[3.79,-5.79]],2.86,3.12);
+    g.inlay(AQUA,[[5.13,1.41],[5.61,-1.21],[3.48,-6.49]],3.21);
+    g.inlay(VIOLET,[[4.5,5.89],[5.31,1.82],[4.37,-.29]],3.22);
+    g.panel(PEARL,[[6.26,4.73],[8.31,1.95],[7.11,-2.33],[7.65,1.23]],-.51,.46);
+    g.inlay(VIOLET,[[6.26,4.73],[8.31,1.95],[7.65,1.23]],.47);
+    g.lens(AQUA,5.96,.22,3.17,.42,4);
+    g.halo(AQUA,5.96,.22,3.3,4.68);
+  }
+  g.frame();
+  eye(g,2.62,4.4);
+}
+
+function oracle(g) {
+  // The fixed pair of crescent horns is visible behind the two counter-
+  // rotating gyroscopes. Keep the core rigid so its vertical pupil tracks us.
+  for(const side of [-1,1]) {
+    g.frame(0,side);
+    g.panel(NIGHT,[[3.2,6.6],[16.7,11.7],[23.8,0],[14.22,-5.96]],-8.38,-3.1);
+    g.panel(PEARL,[[12.1,7.22],[19.25,13.19],[23.8,0],[17.33,2.68]],-7.6,-3);
+    g.panel(IRIS,[[11.55,-5.51],[23.8,0],[19.05,-13.23]],-7.8,-3.1);
+    g.inlay(VIOLET,[[19.25,13.19],[23.8,0],[21.4,1.54]],-2.85);
+    g.inlay(AQUA,[[19.05,-13.23],[23.8,0],[21.08,-2.09]],-2.86);
+    g.panel(NIGHT,[[15.81,0],[18.88,7.21],[22.78,0],[18.88,-7.21]],-4.1,.72);
+    g.lens(VIOLET,19.15,0,.78,2.09,4);
+    g.lens(COOL,19.15,0,.83,1.12,4);
+    g.halo(VIOLET,19.15,0,.92,12);
+  }
+  g.frame();
+  eye(g,7.54,5.88);
+  for(let i=0;i<36;i++) {
+    g.frame(TAU*i/36);
+    g.lamp(i%3?COOL:VIOLET,3.99,0,7.81,i%3?.71:1.15,.2);
+  }
+}
+
+function gyroscope(outer) {
+  const g=new Yard(), n=outer?9:6, r=outer?14.45:9.53;
+  const light=outer?VIOLET:AQUA;
+  for(let i=0;i<n;i++){
+    g.frame(TAU*i/n);
+    const a=TAU*.46/n;
+    g.arc(NIGHT,r,3.14,0,4.7,-a,a,9,.19);
+    g.arc(i%2?IRIS:PEARL,r,2.49,2.43,.87,-a*.97,a*.97,9,.19);
+    g.arc(light,r-.53,.51,2.97,.19,-a*.93,a*.93,10,0,1);
+    g.panel(NIGHT,[[r-1.65,0],[r+.57,1.97],[r+3.07,0],[r+.57,-1.97]],-2.13,3.38);
+    g.inlay(light,[[r-.98,0],[r+.57,1.28],[r+2.81,0],[r+.57,-1.28]],3.41);
+    g.lens(COOL,r+.52,0,3.47,.58,4);
+    g.halo(light,r+.52,0,3.51,6.78);
+  }
+  return g.finish(outer?'orbit':'iris');
+}
+
+// These are independent, deployable assemblies exposed at half hull.
+function overdrive(stage) {
   const g=new Yard();
-  if (type==='boss') dreadnought(g);
-  else if (type==='heavy') gunship(g);
-  else interceptor(g);
-  return g.finish(type);
+  if(stage===2){
+    for(let i=0;i<12;i++) {
+      g.frame(TAU*i/12);
+      g.panel(IRIS,[[15,0],[17.6,1.39],[20.33,.06],[17.6,-1.39]],-.73,1.51);
+      g.inlay(AQUA,[[15.61,0],[17.6,.79],[20.33,.06],[17.6,-.79]],1.63);
+      g.halo(VIOLET,17.6,0,1.81,7.61);
+    }
+  }else for(const sign of [-1,1]) {
+    g.frame(0,sign);
+    if(stage===1) {
+      for(let i=0;i<4;i++) {
+        const x=9+i*3.69,h=6+i*.98;
+        g.box(SOOT,x,5.22+h*.5,1.3,3.43,h,4.14);
+        g.box(BRASS,x,5.22+h,1.3,3.42,.89,4.13);
+        for(let j=0;j<4;j++) g.lamp(j%2?HEAT:MOLTEN,x-1.15+j*.72,5.2+h*.49,3.42,.42,h*.81);
+        g.halo(HEAT,x,5.2+h*.49,3.48,5.31,h*1.6);
+      }
+    }else {
+      g.panel(RED,[[11,-1],[22,-2.91],[24.23,-12.06],[17.1,-10.6]],-3,1.29);
+      g.panel(BLACK,[[13,-2],[20,-3.02],[23.81,-11.71],[16.2,-8.45]],1.3,2.56);
+      g.inlay(RED_HOT,[[14,-3],[20,-3.72],[23.81,-11.71]],2.59);
+      emitter(g,18.41,-6.13,5.73,2.01);
+      emitter(g,21.6,-8.67,4.79,1.31);
+    }
+  }
+  return g.finish('overdrive');
+}
+
+const designs=[
+  {fighter:interceptor,heavy:gunship,boss:dreadnought},
+  {fighter:cutter,heavy:bomber,boss:foundry},
+  {fighter:shard,heavy:scythe,boss:oracle}
+];
+
+export function createEnemy(type,stage=0) {
+  const g=new Yard();
+  designs[stage][type](g);
+  const result=g.finish(type);
+  if(type==='boss') {
+    if(stage===2)result.add(gyroscope(true),gyroscope(false));
+    const phase=overdrive(stage);
+    phase.visible=false;
+    result.add(phase);
+  }
+  return result;
 }
 
 const CERAMIC=0xe3e4dd, IVORY=0xf2efe4, DULL=0xb6c0c3, TARNISH=0x80888b;

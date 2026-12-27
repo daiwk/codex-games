@@ -2,7 +2,7 @@
 // cues, while our own weapons and engines are heard through the airframe.
 const spacing = {
   click:.04, launch:.45, fire:.078, special:.48, missile:.32, enemyFire:.105, hit:.082,
-  damage:.18, kill:.055, boost:.28, roll:.3, wave:.7, pickup:.18, win:1, lose:1
+  forecast:.4, weather:.4, phase:.3, split:.085, damage:.18, kill:.055, boost:.28, roll:.3, wave:.7, pickup:.18, win:1, lose:1
 };
 
 export class Sound {
@@ -151,7 +151,7 @@ export class Sound {
       if (hold) gain.linearRampToValueAtTime(level*.72,start+attack+hold);
       gain.exponentialRampToValueAtTime(.0001,start+length);
       this.cues.add(source);
-      if (type==='special') this.abilities.add(source);
+      if (type==='special' || type==='forecast' || type==='weather') this.abilities.add(source);
       source.onended = () => {
         this.cues.delete(source);
         this.abilities.delete(source);
@@ -272,6 +272,32 @@ export class Sound {
         }
         break;
       }
+      case 'forecast':
+        for(const delay of [0,.19])cue('triangle',930,657,.095,.158,delay);
+        if(kind==='lightning')cue('bandpass',420,1980,.15,1.72,0,.62);
+        if(kind==='sand')cue('lowpass',224,910,.27,1.84,0,.64,-.67,.46);
+        if(kind==='ice')cue('bandpass',880,4240,.14,1.75,0,.48,.62,-.66);
+        break;
+      case 'weather':
+        if(kind==='lightning'){
+          cue('bandpass',3800,450,.48,.18,0,.002,pan);
+          cue('lowpass',554,69,1.63,1.28,.036,.01,pan);
+          cue('lowpass',230,47,.93,1.48,.16,.12,-.44,.54);
+        }else if(kind==='sand'){
+          cue('lowpass',832,137,.86,1.9,0,.13,-.8,.75);
+          cue('bandpass',1440,528,.21,1.77,0,.14,-.8,.75);
+        }else{
+          for(let i=0;i<6;i++)cue('bandpass',4300-i*315,860,.26,.39,i*.112,.003,.75-i*.26);
+          cue('lowpass',555,131,.75,.77);
+        }
+        break;
+      case 'phase':
+        cue('triangle',196,57,.08,.72);
+        cue('lowpass',380,146,.83,1.12,.03,.06);
+        break;
+      case 'split':
+        cue('lowpass',715,134,.52,.27,0,.003,pan);
+        break;
       case 'damage':
         cue('lowpass',510,105,.92,.45);
         cue('sine',174,48,.18,.44);

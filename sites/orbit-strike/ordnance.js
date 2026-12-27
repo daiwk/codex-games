@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {createWeather} from './weather.js';
 import {ships} from './arsenal.js';
 
 const {sin,cos,min,max,PI}=Math;
@@ -88,6 +89,7 @@ function basis(a,b){
 
 export function createOrdnance(world,root){
   const {line,flare,finish}=ribbons(root,world.camera);
+  const weather=createWeather(world,root,{line,flare,electricArc});
   const engine=new T.PointLight(cold,0,17),impact=new T.PointLight(warm,0,52);
   world.scene.add(engine,impact);
   const rays=[],trails=new Map(),samples=[];
@@ -100,6 +102,9 @@ export function createOrdnance(world,root){
         if(running!==-1)rays.splice(running,1);
       }
       rays.push({...e,age:0});
+    }
+    if(e.type==='split'){
+      rays.push({kind:'split',to:[e.x,e.y,e.z],life:.32,age:0});
     }
     if(e.type==='fire'){
       fire=1;side=e.kind==='rapid'?(side===1?-1:1):0;
@@ -165,7 +170,27 @@ export function createOrdnance(world,root){
   function drawRay(r,t,color,lens){
     const {kind,age,life,from,to}=r;
     const alpha=min(1,1.6*(1-age/life));
-    origin.fromArray(from);tip.fromArray(to);
+    tip.fromArray(to);
+    if(kind==='split'){
+      basis(origin.copy(tip).setZ(tip.z-1),tip);
+      ring(tip,age*23+.2,0xff8825,alpha,.51);
+      flare(tip,7+age*23,0xff6917,alpha*1.6);
+      return;
+    }
+    origin.fromArray(from);
+    if(kind==='warning'){
+      // Show the complete locked trajectory before the phase lance fires.
+      const k=min(1,age*7);
+      flare(origin,5+k*2,0xcb51ff,k);
+      for(let i=0;i<25;i++){
+        aux.lerpVectors(origin,tip,i/25);
+        branch.lerpVectors(origin,tip,(i+.57)/25);
+        line(aux,branch,.22,0xdd6aff,.36+k*.44);
+      }
+      basis(origin,tip);
+      ring(tip,4.6-k*2.2,0xe360ff,k*.87,.23);
+      return;
+    }
     const start=origin.z>-7;
     if(start)origin.copy(center);
     if(kind==='arc'||kind==='storm'){
@@ -208,6 +233,7 @@ export function createOrdnance(world,root){
     flare(tip,11,col,power*1.45);flare(tip,18,col,power,.082);
   }
   function draw(g,lens){
+    weather.draw(g);
     const p=g.player,t=g.time,ship=ships[g.craft],color=ship.color;
     const q=world.orientation(),tips=world.muzzles();
     for(let i=0;i<2;i++){
@@ -246,9 +272,36 @@ export function createOrdnance(world,root){
     }
     for(const s of g.shots){
       const enemy=s.type==='enemy',missile=s.type==='missile',plasma=s.weapon==='plasma';
-      const col=enemy?0xff300e:missile?(s.special?0xffad32:cold):color;
+      const col=enemy?[0xff300e,0xff8015,0xd152ff][g.stage]:missile?(s.special?0xffad32:cold):color;
       tip.set(s.x,s.y,s.z);
       direction.set(s.vx,s.vy,s.vz).normalize();
+      if(enemy && s.weapon==='bomb'){
+        basis(origin.copy(tip).sub(direction),tip);
+        ring(tip,1.48+.19*sin(28*t),0xff6927,1.34,.56);
+        flare(tip,6,0xff861c,1.6);
+        origin.copy(tip).addScaledVector(direction,-5);
+        line(origin,tip,2.42,0xff4908,.03,1.08);
+        continue;
+      }
+      if(enemy && s.weapon==='spiral'){
+        basis(origin.copy(tip).sub(direction),tip);
+        prior.copy(tip);
+        for(let j=1;j<=18;j++){
+          const angle=t*11+j*.47;
+          next.copy(tip).addScaledVector(direction,-j*.59)
+            .addScaledVector(right,.076*j*cos(angle)).addScaledVector(top,.076*j*sin(angle));
+          line(prior,next,.82,0xaf4fff,1-j/19);prior.copy(next);
+        }
+        flare(tip,3.7,col,1.54);
+        continue;
+      }
+      if(enemy && s.weapon==='lance'){
+        origin.copy(tip).addScaledVector(direction,-29);
+        line(origin,tip,2.25,col,.11,.95);
+        line(origin,tip,.7,0xff98fc,1.32,1.75);
+        flare(tip,3.5,col,1.32);
+        continue;
+      }
       if(missile||plasma){
         flare(tip,plasma?6:3.7,col,1.55);
         flare(tip,plasma?7:3.3,col,1.18,.115);
@@ -283,6 +336,6 @@ export function createOrdnance(world,root){
     finish();
   }
   return {trigger,tick,draw,reset(){
-    rays.length=0;trails.clear();side=fire=burst=0;engine.intensity=impact.intensity=0;
+    weather.reset();rays.length=0;trails.clear();side=fire=burst=0;engine.intensity=impact.intensity=0;
   }};
 }
