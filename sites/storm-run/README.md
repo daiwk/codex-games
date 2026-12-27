@@ -1,0 +1,97 @@
+# 风暴越境 · Storm Run
+
+从雪岭天路出发，穿越红岩沙漠、龙卷风和雷雨峡谷。四辆 Storm 跑车同场竞速，你可以逐关挑战，也可以一次跑完全程。
+
+![追缉赛实机画面](screenshots/pursuit.jpg)
+
+[选车界面](screenshots/selection.jpg) · [四车发车](screenshots/grid.jpg) · [雪岭天路](screenshots/mountains.jpg) · [赤岩荒漠](screenshots/desert.jpg) · [风暴走廊](screenshots/tornado.jpg) · [雷雨峡谷](screenshots/thunder.jpg)
+
+新增路段实机画面 · [雪岭后段](screenshots/pass.jpg) · [沙漠谷地](screenshots/valley.jpg) · [风暴草原](screenshots/prairie.jpg) · [雨中峡谷](screenshots/gorge.jpg)
+
+## 启动
+
+从仓库根目录双击 `play-storm.command`（macOS）或 `play-storm.bat`（Windows）。终端也可以运行以下命令。
+
+```sh
+python3 play.py --game storm
+```
+
+需要 Python 3.9+ 以及支持 WebGL 2、开启硬件加速的浏览器。游戏资源和 Three.js 已保存在本地，游玩时无需联网或安装 Blender。使用 HTTP 启动，直接打开 HTML 会触发浏览器的本地模块限制。关闭终端或按 Ctrl+C 停止服务。
+
+## 赛事与追缉
+
+按 **T** 或点击顶部的赛事按钮，在默认的「追缉赛」和原版「对抗赛」之间切换。选项会保存在本机。两种赛事都保留四车竞速、武器、路板和三档难度。各自记录最佳时间和奖牌。
+
+[测速龙门](screenshots/radar.jpg) · [回望追兵](screenshots/patrol.jpg) · [沙漠冲刺](screenshots/rush.jpg) · [钉带路障](screenshots/barricade.jpg) · [爆发氮气](screenshots/burst.jpg) · [解锁奖励](screenshots/rewards.jpg) · [冰蓝底盘灯](screenshots/garage.jpg)
+
+追缉赛增加以下挑战。
+
+- **警车与后视镜**　经过首座测速门后，警车会从后方追赶。左上角显示追缉等级及最近的警车距离，顶部有实时后视镜。按住 **B** 或长按后视镜可以回望，松开返回。速度越高，追缉等级上升越快，二级起会派出第二辆车。贴近车尾的警车会压制动力，及时加速拉开距离。领先全部警车至少 85 米即可甩脱，回复 35% 氮气并获得 9 秒喘息时间。
+- **截停**　警车在身后 22 米内且车速低于 45 km/h 时开始倒数，持续四秒判定被截停。及时加速可清空倒数。被截停无法取得本场星星、记录或奖牌。
+- **测速门**　每关三处，目标速度随难度和位置变化。通过时的时速达到牌面数值得一星，高出 20 或 40 km/h 可得两星或三星。每关最多九星，全程赛最多 36 星。
+- **路障**　每关三处，拦截一侧车道。依照箭头提前变道，避开钉带可积攒爆发能量。压中会降速 38%，并中断助推。电脑车也会躲避。
+- **爆发氮气**　跟在前车尾流中、过弯漂移、贴身超车、测速达标、通过路障或甩脱警车都能蓄能。右下角能量满后按 **K** 或点按「爆发」，可获得 2.2 秒强力助推，极速约 331 km/h。常规氮气仍用 **Shift**。
+- **底盘灯**　每次跑完追缉赛时结算测速星星。累计 3、12、24 星分别解锁冰蓝、琥珀、紫电三款底盘灯。首次解锁会自动点亮，在选车界面按 **N** 或点击星星可切换或关闭。只影响外观。
+
+## 选关
+
+在主菜单按数字键或点击左下方图标。每关都有独立发车位和终点，所有关卡均可直接选择。
+
+| 按键 | 关卡 | 里程 | 驾驶提示 |
+| --- | --- | --- | --- |
+| **1** | 雪岭天路 | 5.40 公里 | 中段连续上坡弯，出弯时用氮气超车 |
+| **2** | 赤岩荒漠 | 5.40 公里 | 沿砂岩断崖行驶，提早向弯内修正方向 |
+| **3** | 风暴走廊 | 5.40 公里 | 沿途有五处龙卷风，遇到强侧风时向箭头反方向修正 |
+| **4** | 雷雨峡谷 | 5.40 公里 | 中段雨势减弱，最后两公里雨势再度加强，提前刹车 |
+| **5** | 全程挑战 | 21.60 公里 | 连跑四个赛段，氮气和排名贯穿全程 |
+
+前三名通关，依次获得金、银、铜牌。通过前三关的任意一关，可在结算页直接进入下一关。每种赛事的每个难度各自保留关卡最高奖牌和各车型最佳用时。在相同浏览器和端口打开可继续查看。旧版计时与奖牌不会被删除，本版对抗赛单独记录。
+
+## 两种赛事的对抗规则
+
+[射击实机画面](screenshots/shot.jpg) · [加速板和减速带](screenshots/pads.jpg) · [触发加速奖励](screenshots/turbo.jpg) · [雨中争夺加速板](screenshots/wet-road.jpg)
+
+在选车界面点击顶部的难度，或按 **Q** 切换。首次默认普通，之后记住上次的选择。四辆车都能使用加速板、躲避减速带和射击，电脑车也会互相攻击。
+
+- **简单** 适合熟悉路线。对手速度较慢，射击间隔较长。
+- **普通** 需要兼顾过弯和抢加速板，留意后方来袭提示。
+- **困难** 对手会更早变道抢加速板，射击更频繁、瞄准更准。
+
+每个单关有 14 块蓝色加速板和 14 条黄黑减速带。部分并排布置，至少保留一条可避开的车道。四辆车可以分别触发同一块路板。
+
+| 操作 | 效果 |
+| --- | --- |
+| 碾过蓝色箭头 | 立即提速，持续助推 1.8 秒，并补充 25% 氮气 |
+| 压到黄黑减速带 | 降速 24%，取消路板助推，半秒内不能使用氮气 |
+| **J** 或点击开火按钮 | 自动瞄准前方射界内的近车，最远锁定距离 95 米。没有目标时直射，变道可躲避子弹 |
+| 按住 **J** 或开火按钮 | 连射，每轮 5 发，打空后 2.4 秒自动装填 |
+| 中弹 | 速度降低 16%，获得 2.35 秒保护，仍可继续比赛 |
+
+结算时可查看命中、受击、触发加速板和减速带的次数。
+
+## 驾驶
+
+- **V** 或右下色块换车，**Enter** 进入发车位。按住 **W / ↑** 给油时全员起跑。也可以直接在选车时按住油门出发。
+- **A / D** 或 **← / →** 调整方向，**S / ↓** 刹车，**空格** 手刹漂移，**Shift** 消耗氮气加速。氮气会逐渐恢复，漂移能加快恢复。
+- **C** 切换近跟车、远跟车和车头镜头，**H** 隐藏或显示仪表，**F** 全屏，**M** 静音。**Esc / P** 暂停，**R** 重开。触屏可用画面按钮。
+- 弯道有方向辅助。碰到护栏或其他车会损失速度。
+
+## 车辆
+
+| 车型 | 外观 | 可编辑 Blender 工程 |
+| --- | --- | --- |
+| [Storm GT](models/StormGT.jpg) | 橙红车漆、黑色尾翼 | [StormGT.blend](models/StormGT.blend) |
+| [Storm R](models/StormR.jpg) | 电光蓝、双条纹、宽体高尾翼 | [StormR.blend](models/StormR.blend) |
+| [Storm RS](models/StormRS.jpg) | 珍珠白、黑红拉花、鸭尾 | [StormRS.blend](models/StormRS.blend) |
+| [Storm X](models/StormX.jpg) | 柠檬黄、车顶进气、分体尾翼 | [StormX.blend](models/StormX.blend) |
+
+点击车型名可预览棚拍渲染图。四辆车共用同一套街机驾驶参数。所选车以外的三辆由电脑驾驶，各有行车线、入弯速度和加速策略。模型以米为单位，游戏版 GLB 使用 Y 轴向上、车头朝 -Z。四个车轮保留独立轮轴。Blender 5 工程包含车体、摄影机、灯光和材质，可按 F12 渲染。修改 Blender 工程后需另行导出才能更新游戏里的模型。
+
+## 资源与开发
+
+- 赛道、车辆和程序音效均为本作制作。远山和天空使用全景图，植被结合三维草叶与带风摆的贴片。近景地形、岩体、公路、车辆和天气由 WebGL 实时绘制。龙卷风通过着色器采样旋转的密度场，积水反射通过第二台镜头绘制。
+- [Three.js](https://threejs.org/) 0.185.1 及加载器保存在 vendor，附有 [MIT 许可](vendor/three-LICENSE.txt)。
+- 路面与岩土纹理来自 Poly Haven 的 [Asphalt 02](https://polyhaven.com/a/asphalt_02)、[Rocky Terrain](https://polyhaven.com/a/rocky_terrain)、[Rocky Terrain 02](https://polyhaven.com/a/rocky_terrain_02)、[Dry Ground Rocks](https://polyhaven.com/a/dry_ground_rocks) 和 [Terrain Red 01](https://polyhaven.com/a/terrain_red_01)。另用了[四组岩石扫描模型](tools/rocks-sources.md)。以上资源均按 [CC0](https://polyhaven.com/license) 使用。
+- 内置 imagegen 生成了[远景贴图](tools/landscapes.md)、[植被图集](tools/vegetation-prompt.md)和[砂岩表面](tools/mesas.md)，链接内有提示词与实际文件名。
+- 车型生成脚本在 tools 中。修改游戏或素材后，运行 `python3 sites/storm-run/tools/manifest.py` 刷新清单，用 `python3 play.py --game storm --check` 校验。独立网页运行只需清单中列出的文件和许可。
+- 调试时可用网址参数 `?event=chase&stage=3&car=rs&difficulty=hard` 预选关卡、车型和难度。event 可选 chase 或 battle，stage 可选 1 至 5，car 可选 gt、r、rs、x，difficulty 可选 easy、normal、hard。浏览器导出 `render_game_to_text()` 与 `advanceTime(ms)` 便于回归测试。在游戏目录运行 `node tools/test-race.mjs` 可模拟 60 场对抗赛，运行 `node tools/test-pursuit.mjs` 可验证 30 场追缉赛、暂停、截停和重开。

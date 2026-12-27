@@ -1,0 +1,231 @@
+import * as T from 'three';
+import {track, starts, generator, smooth, clamp, mix} from './track.js';
+
+// Alternate storm cells on either side of the road, with a calmer stretch
+// before the last pair. Each drives both the visible funnel and the gusts.
+export const cells = [[660,-68,208],[1540,106,265],[2850,-130,237],
+  [4110,94,256],[5070,-81,193]].map(([s,x,size])=>[starts[2]+s,x,size]);
+export const wind = (s,t) => cells.reduce((acc,[center,side])=>{
+  const d=(center-s)/144;
+  return acc+Math.sign(side)*Math.exp(-d*d)*(.72+.3*Math.sin(t*2.7)+.18*Math.sin(t*5.1)-d);
+},0);
+export function conditions(s) {
+  const gorge=s-starts[3];
+  const rain=smooth(-760,80,gorge)*(1-.38*smooth(750,1640,gorge)*(1-smooth(2340,3150,gorge)));
+  return {storm:smooth(-410,-20,s-starts[2]),rain,desert:smooth(-310,0,s-starts[1])};
+}
+function sky(scene,tex,params) {
+  const uniforms={...params, uAlpine:{value:tex.alpine},uDesert:{value:tex.desert},uCloud:{value:tex.storm}};
+  const mat=new T.ShaderMaterial({
+    uniforms, side:T.BackSide,depthWrite:false,depthTest:false,
+    vertexShader:`varying vec3 ray;
+    void main(){
+      ray=position;
+      gl_Position=projectionMatrix*vec4(mat3(viewMatrix)*position,1.);
+      gl_Position.z=gl_Position.w;
+    }`,
+    fragmentShader:`
+    uniform sampler2D uAlpine,uDesert,uCloud;
+    uniform float uTime,uStorm,uRain,uSand,uFlash;
+    varying vec3 ray;
+    void main(){
+      vec3 d=normalize(ray);
+      float h=asin(d.y);
+      vec2 uv=vec2(.54+atan(d.x,-d.z)*.375, .195+h*1.03);
+      vec3 alpine=texture2D(uAlpine,vec2(uv.x,.265+1.64*h)).rgb;
+      vec3 desert=texture2D(uDesert,uv+vec2(-.035,.01)).rgb;
+      vec3 cloud=texture2D(uCloud,uv+vec2(.027*sin(.014*uTime),.0)).rgb;
+      vec3 day=mix(alpine,desert,uSand);
+      float sun=pow(max(0.,dot(d,normalize(vec3(1.04,.29,-1.)))),28.);
+      day+=vec3(.38,.21,.075)*sun;
+      cloud=mix(cloud,cloud*vec3(.38,.72,1.)+vec3(.026,.044,.069),uRain*.86);
+      cloud+=vec3(.63,.76,1.)*uFlash*(.26+cloud.r);
+      vec3 rgb=mix(day,cloud,uStorm);
+      gl_FragColor=vec4(rgb,1.);
+      #include <colorspace_fragment>
+    }`});
+  const dome=new T.Mesh(new T.BoxGeometry(1,1,1),mat);
+  dome.frustumCulled=false;dome.renderOrder=-500;scene.add(dome);
+}
+
+// Ray march a rotating turbulent density field. The proxy plane bounds pixels
+// to the storm cell, while the core and the ground skirt use different flow.
+function tornado(scene,params) {
+  const rand=generator(121);
+  const noise=new T.DataTexture(Uint8Array.from({length:256*256},()=>rand()*256),256,256,T.RedFormat);
+  noise.wrapS=noise.wrapT=T.RepeatWrapping;
+  noise.magFilter=noise.minFilter=T.LinearFilter;noise.needsUpdate=true;
+  const mat=new T.ShaderMaterial({
+    uniforms:{...params,uNoise:{value:noise}},
+    transparent:true,depthWrite:false,
+    vertexShader:`varying vec2 vUv;
+    void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }`,
+    fragmentShader:`
+      varying vec2 vUv;
+      uniform sampler2D uNoise;
+      uniform float uTime,uFlash,uStorm;
+      float noise(vec3 p){
+        vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
+        vec2 uv=i.xy+vec2(37.,17.)*i.z+f.xy;
+        return mix(texture2D(uNoise,(uv+.5)/256.).r,
+          texture2D(uNoise,(uv+vec2(37.5,17.5))/256.).r,f.z);
+      }
+      void main(){
+        float h=vUv.y;
+        float t=uTime, y=h-.075;
+        float x=(vUv.x-.5)*1.35+.074*sin(4.85*h-.56+.25*sin(.81*t))-.012*cos(12.*h+1.6*t);
+        float skirt=exp(-max(y,0.)*19.);
+        float radius=.052+.113*h+.39*pow(h,5.)+.17*skirt;
+        if(abs(x)>radius*1.8+.035)discard;
+        float a=-t*1.87+h*6.4;
+        mat2 turn=mat2(cos(a),sin(a),-sin(a),cos(a));
+        vec4 sum=vec4(0.);
+        float jitter=texture2D(uNoise,gl_FragCoord.xy/256.).r;
+        for(int i=0;i<28;i++){
+          float z=(1.-(float(i)+jitter)/14.)*radius*1.5;
+          vec2 p=turn*vec2(x,z);
+          vec3 q=vec3(p*vec2(8.,10.),h*13.-t*1.56);
+          float n=.55*noise(q)+.28*noise(q*2.4)+.17*noise(q*6.3);
+          float r=length(vec2(x,z))/radius;
+          float density=clamp((1.-r+(n-.48)*1.6)*2.,0.,1.)*.29;
+          float sun=clamp(.48-.4*x/radius+.23*z/radius+.86*(n-.56),0.,1.);
+          vec3 shade=mix(vec3(.009,.016,.021),vec3(.17,.19,.205),sun*sun);
+          shade=mix(shade,vec3(.165,.097,.052)*(.3+sun),skirt);
+          shade+=vec3(.31,.39,.51)*uFlash*sun;
+          sum.rgb+=(1.-sum.a)*density*shade;
+          sum.a+=(1.-sum.a)*density;
+          if(sum.a>.986) break;
+        }
+        gl_FragColor=vec4(sum.rgb/max(.001,sum.a),sum.a*uStorm*smoothstep(0.,.075,h)*(1.-smoothstep(.64,1.,h)));
+        #include <colorspace_fragment>
+      }`});
+  const cells3D=cells.map(([s,x,size])=>{
+    const mesh=new T.Mesh(new T.PlaneGeometry(size*1.35,size),mat);
+    mesh.position.copy(track.point(s));mesh.position.x+=x;mesh.position.y+=size*.424;
+    mesh.renderOrder=2;scene.add(mesh);
+    const debris=new T.InstancedMesh(new T.BoxGeometry(1,1,.17),new T.MeshLambertMaterial({color:0x352f24}),240);
+    debris.frustumCulled=false;scene.add(debris);
+    return {mesh,debris,size,s};
+  });
+  const marker=new T.Object3D();
+  return (s,time,cam)=>{
+    for(const {mesh,debris,size,s:center} of cells3D){
+      debris.visible=mesh.visible=center>s-170&&center<s+1140;
+      if(!mesh.visible)continue;
+      mesh.rotation.y=Math.atan2(cam.x-mesh.position.x,cam.z-mesh.position.z);
+      for(let i=0;i<debris.count;i++) {
+        const age=(i*.391+time*.116)%1,r=13+26*age+14*Math.sin(i*35.12);
+        const a=i*31.+time*(1.5+Math.sin(i)*.6);
+        marker.position.set(mesh.position.x+Math.sin(a)*r,track.height(center)+age*age*size*.49,
+          mesh.position.z+Math.cos(a)*r);
+        marker.rotation.set(a,i+time*6,a*4);marker.scale.setScalar(.28+.45*(1+Math.sin(i*23.)));
+        marker.updateMatrix();debris.setMatrixAt(i,marker.matrix);
+      }
+      debris.instanceMatrix.needsUpdate=true;
+    }
+  };
+}
+
+function showers(scene) {
+  const rand=generator(19268);
+  const geo=new T.BufferGeometry(),drops=3300,points=new Float32Array(drops*6);
+  geo.setAttribute('position',new T.BufferAttribute(points,3).setUsage(T.DynamicDrawUsage));
+  const seeds=Array.from({length:drops*3},()=>rand());
+  const lines=new T.LineSegments(geo,new T.LineBasicMaterial({
+    color:0xc7e5ff,transparent:true,depthWrite:false,blending:T.AdditiveBlending
+  }));
+  scene.add(lines);lines.frustumCulled=false; lines.renderOrder=8;
+  return (t,cam,rain,v)=>{
+    lines.visible=rain>.02;
+    if(!lines.visible)return;
+    lines.position.copy(cam);
+    lines.material.opacity=.235*rain;
+    for(let i=0;i<drops;i++) {
+      const k=i*6; const x=(seeds[i*3]*35+t*6)%35-17.5;
+      const y=11-(seeds[i*3+1]*18+t*27)%18;
+      const z=(seeds[i*3+2]*34+t*(3+v))%34-32;
+      points[k]=x;points[k+1]=y;points[k+2]=z;
+      points[k+3]=x-.127;points[k+4]=y+.52;points[k+5]=z-v*.013;
+    }
+    geo.attributes.position.needsUpdate=true;
+  };
+}
+function lightning(scene,params) {
+  const group=new T.Group();
+  scene.add(group);
+  const mats=[.95,.23,.058].map(opacity=>new T.MeshBasicMaterial({
+    transparent:true,color:0xc0dfff,opacity,side:T.DoubleSide,depthWrite:false,blending:T.AdditiveBlending,fog:false
+  }));
+  let last=-1;
+  return (s,t,storm)=>{
+    const epoch=Math.floor((t+2.3)/5.6), phase=(t+2.3)%5.6;
+    const flash=storm*(Math.exp(-phase*12)+.68*Math.exp(-Math.abs(phase-.245)*24));
+    params.uFlash.value=flash;
+    group.visible=flash>.02;
+    if(!group.visible||last===epoch)return false;
+    last=epoch;
+    const rand=generator(epoch+58231);
+    for(const m of group.children)m.geometry.dispose();
+    group.clear();
+    group.position.copy(track.point(s+405));
+    group.position.x+=(rand()-.5)*235;
+    function bolt(x,y,dx,h,width,branch=false){
+      const path=[[x,y]];
+      for(let i=0;i<38;i++){
+        x+=dx/38+(rand()-.5)*h*.058;
+        y-=h*(.38+1.24*rand())/38;
+        path.push([x,y]);
+        if(!branch&&i>=6&&rand()<.145)bolt(x,y,(rand()-.5)*92,h*.33,width*.41,true);
+      }
+      mats.forEach((mat,j)=>{
+        const p=[],idx=[];
+        path.forEach(([x,y],i)=>{
+          const w=width*[1,4,13][j]*(1-i/65)*(branch?1:smooth(-1,9,i));
+          p.push(x-w,y,0,x+w,y,0);
+          const k=i*2;
+          if(i)idx.push(k-2,k-1,k,k,k-1,k+1);
+        });
+        const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(p,3));geo.setIndex(idx);
+        const mesh=new T.Mesh(geo,mat);mesh.renderOrder=1;group.add(mesh);
+      });
+    }
+    bolt(0,214,(rand()-.5)*127,243,.60);
+    return true;
+  };
+}
+
+export function createWeather(scene,tex,fx) {
+  const p={uTime:fx.uTime,uFlash:{value:0},uRain:{value:0},uStorm:{value:0},uSand:{value:0}};
+  sky(scene,tex,p);
+  const vortex=tornado(scene,p), precipitation=showers(scene), flash=lightning(scene,p);
+  const sun=new T.DirectionalLight(0xffebc9,2.6);
+  const skyLight=new T.HemisphereLight(0xdfeeff,0xb9a48a,1.65);
+  scene.add(sun,sun.target,skyLight);
+  sun.castShadow=true;
+  Object.assign(sun.shadow.camera,{left:-42,right:42,bottom:-38,top:38,near:1,far:195});
+  sun.shadow.camera.updateProjectionMatrix();
+  sun.shadow.mapSize.set(2048,2048);sun.shadow.normalBias=.026;sun.shadow.bias=-.00017;
+  sun.shadow.radius=2;
+  scene.fog=new T.FogExp2(0x9ab5c5,.0021);
+  const lightDir=new T.Vector3(70,54,-41);
+  const warm=new T.Color(0xffebc9),cold=new T.Color(0xaecbfa);
+  const alpine=new T.Color(0x548096),dust=new T.Color(0xca8461),gloom=new T.Color(0x424e55);
+  return (state,cam)=>{
+    const {s,time,storm,rain,desert}=state;
+    fx.uTime.value=time;fx.uWet.value=rain;fx.uLight.value=storm;
+    p.uStorm.value=storm;p.uSand.value=desert;p.uRain.value=rain;
+    const hit=flash(s,time,storm);
+    const power=p.uFlash.value;
+    scene.fog.color.copy(alpine).lerp(dust,desert).lerp(gloom,storm).multiplyScalar(1+power*.7);
+    scene.fog.density=.00181+rain*.002;
+    sun.target.position.copy(track.point(s+16));
+    sun.position.copy(sun.target.position).add(lightDir);
+    sun.color.copy(warm).lerp(cold,storm);
+    sun.intensity=mix(2.72,.61,storm)+power*3.4;
+    skyLight.intensity=1.63-storm*.53+power*1.6;
+    skyLight.color.setHex(0xdfeeff).lerp(cold,storm);
+    vortex(s,time,cam.position);
+    precipitation(time,cam.position,rain,state.speed);
+    return hit;
+  };
+}

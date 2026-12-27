@@ -10,6 +10,8 @@ RPG 的构建说明见 [长坂行目录](sites/changban-rpg/README.md)，新增�
 
 坦克战役和本地启动说明见 [二战：装甲战线](sites/ww2-tank/README.md)。
 
+**[风暴越境 · Storm Run](sites/storm-run/README.md)** 支持四辆原创跑车同场竞速。按 `T` 切换追缉赛与对抗赛，可选三档难度。按 `J` 射击，按 `K` 爆发，突破路障、甩开警车，测速集星解锁底盘灯。可单独挑战雪岭、红岩沙漠、龙卷风和雷雨峡谷四关，每关 5.4 公里，也可连跑 21.6 公里全程赛。双击 `play-storm.command`（macOS）或 `play-storm.bat`（Windows），也可以运行 `python3 play.py --game storm`。四款可编辑的跑车工程在 [models](sites/storm-run/models/)。
+
 ## 在本地游玩
 
 安装 **Python 3.9 或更新版本**，克隆或下载整个仓库。游戏已经构建好，无需安装 Godot、Node.js 或 Python 第三方库。
@@ -57,6 +59,8 @@ python3 play.py --game rpg --check # 检查 RPG 资源完整性
 ```text
 play.py / play.command / play.bat   本地启动入口
 play-rpg.command / play-rpg.bat     RPG 本地启动入口
+play-storm.command / play-storm.bat 风暴越境本地启动入口
+sites/storm-run/                   风暴越境网页游戏、四款 Blender 工程与测试
 sites/changban-rpg/                独立 RPG 网页、输出、构建工具及 Tripo 提示词
 sites/ww2-tank/                    坦克战役和独立网页构建
 shared-assets/                     游戏模型、动作、贴图、音效、字体及其许可

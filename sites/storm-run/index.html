@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>风暴越境 · STORM RUN</title><meta name="theme-color" content="#13181b">
+<link rel="icon" href="data:,"><link rel="stylesheet" href="style.css">
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
+</head>
+<body data-mode="loading">
+<canvas id="view" aria-label="风暴越境 3D 公路赛"></canvas>
+<div class="shade"></div>
+<svg xmlns="http://www.w3.org/2000/svg" style="position:absolute;width:0;height:0">
+<defs>
+<symbol id="audio" viewBox="0 0 24 24"><path d="M3 9h4l6-5v16l-6-5H3zM16 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/></symbol>
+<symbol id="silent" viewBox="0 0 24 24"><path d="M3 9h4l6-5v16l-6-5H3zM16 9l6 6m0-6-6 6"/></symbol>
+<symbol id="expand" viewBox="0 0 24 24"><path d="M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6"/></symbol>
+<symbol id="help" viewBox="0 0 24 24"><path d="M5 6h14c2 0 3 5 3 11 0 2-2 3-4 1l-3-3H9l-3 3c-2 2-4 1-4-1 0-6 1-11 3-11zM8 9v4m-2-2h4m5 1h.1m2-2h.1"/></symbol>
+<symbol id="arrow" viewBox="0 0 24 24"><path d="M8 5l7 7-7 7"/></symbol>
+<symbol id="pause" viewBox="0 0 24 24"><path d="M8 5v14m8-14v14" stroke-width="4"/></symbol>
+<symbol id="mountain" viewBox="0 0 32 24"><path d="M2 21L14 3l5 8 4-5 8 15zM9 11l4 2 3-3 4 3 5 8"/></symbol>
+<symbol id="mesa" viewBox="0 0 32 24"><path d="M1 21h30M3 21l4-6 2-11h7l1 10 3 7m-1-4 3-9h4l2 10 2 3M8 9h8"/></symbol>
+<symbol id="twister" viewBox="0 0 32 24"><path d="M2 5l28-2M5 9l21-2M9 13l14-2m-11 6 7-2m-7 6 4-2"/></symbol>
+<symbol id="rain" viewBox="0 0 32 24"><path d="M9 14a5 5 0 1 1 1-10 6 6 0 0 1 11 2 4 4 0 1 1 2 8m-8-4-3 6h5l-4 6m-6-5-2 4m18-4-2 4"/></symbol>
+<symbol id="camera" viewBox="0 0 24 24"><path d="M3 7h4l2-3h6l2 3h4v12H3z"/><circle cx="12" cy="13" r="3.5"/></symbol>
+<symbol id="flag" viewBox="0 0 32 24"><path d="M5 23V3c7-4 13 5 22 0v13c-8 5-15-4-22 0"/><path d="M7 4l5-.2v4H7zm5 4 6 1v5l-6-1zm6-3 6 .3v4L18 10z" stroke="none" fill="currentColor"/></symbol>
+<symbol id="timer" viewBox="0 0 24 24"><circle cx="12" cy="14" r="8"/><path d="M9 2h6m-3 4V2m0 8v4l3 1m3-7 2-2"/></symbol>
+</defs></svg>
+<header>
+<div class="logo"><div><b>STORM</b><b>RUN</b><i></i><i></i><i></i></div><small>风 暴 越 境</small></div>
+<div class="raceTop"><div id="rank">4 <small>/ 4</small></div><div><span id="section"></span><div id="distance"></div></div></div>
+<nav>
+<button class="icon" id="controls" title="操作说明" aria-label="操作说明"><svg><use href="#help"/></svg></button>
+<button class="icon" id="sound" title="声音 M" aria-label="声音"><svg><use href="#audio"/></svg></button>
+<button class="icon" id="full" title="全屏 F" aria-label="全屏"><svg><use href="#expand"/></svg></button>
+<button class="icon" id="pauseBtn" title="暂停 Esc" aria-label="暂停"><svg><use href="#pause"/></svg></button>
+</nav>
+</header>
+<main id="menu">
+<div id="eventOptions">
+<div id="variants" role="group" aria-label="赛事类型">
+<button title="警车追缉、测速和路障 · T 切换">追缉赛</button>
+<button title="保留射击和路板，无警车 · T 切换">对抗赛</button>
+</div>
+<div id="difficulty" role="group" aria-label="比赛难度">
+<span>难度 <kbd>Q</kbd></span>
+<button title="简单 · 对手车速较慢，开火较少">简单</button>
+<button title="普通 · 均衡对抗">普通</button>
+<button title="困难 · 对手更快，主动抢加速板，开火更准">困难</button>
+</div>
+</div>
+<button id="neon" title="按 N 切换底盘灯，参加追缉赛积攒测速星星"></button>
+<div class="course">
+<div class="eyebrow"><i></i> <b id="event"></b> <em>/</em> <span id="total"></span> KM <em>/</em> <b id="record"></b></div>
+<h1 id="name"></h1>
+<div id="tracks" role="group" aria-label="选择关卡">
+<button aria-label="雪岭天路" title="1 雪岭天路"><svg><use href="#mountain"/></svg>01</button>
+<button aria-label="赤岩荒漠" title="2 赤岩荒漠"><svg><use href="#mesa"/></svg>02</button>
+<button aria-label="风暴走廊" title="3 风暴走廊"><svg><use href="#twister"/></svg>03</button>
+<button aria-label="雷雨峡谷" title="4 雷雨峡谷"><svg><use href="#rain"/></svg>04</button>
+<button aria-label="全程挑战" title="5 全程挑战"><svg><use href="#flag"/></svg>全程</button>
+</div>
+</div>
+<div class="actions">
+<div id="paint" aria-label="选择车型">
+<button title="Storm GT" aria-label="橙色 Storm GT" style="--color:#ff5b21"></button>
+<button title="Storm R" aria-label="蓝色 Storm R" style="--color:#178fff"></button>
+<button title="Storm RS" aria-label="白色 Storm RS" style="--color:#f7f4ed"></button>
+<button title="Storm X" aria-label="黄色 Storm X" style="--color:#ffde1e"></button>
+</div>
+<div class="garage"><button class="icon reverse" id="prev" aria-label="上一辆"><svg><use href="#arrow"/></svg></button>
+<button id="vehicle" title="切换车辆 V"></button>
+<button class="icon" id="next" aria-label="下一辆"><svg><use href="#arrow"/></svg></button></div>
+<button id="start" class="primary">开始竞速 <svg viewBox="0 0 29 20"><path d="M2 2l8 8-8 8m11-16 8 8-8 8" stroke-width="4"/></svg></button>
+</div>
+</main>
+<div id="hud">
+<div class="bar"><div id="progress"></div></div>
+<div id="time"><svg><use href="#timer"/></svg><span></span></div>
+<div id="rearFrame" title="按住回望 · B" data-input="lookBack" hidden></div>
+<div id="statusRail" hidden><b id="heat"></b><span id="objective"></span></div>
+<div id="message"></div>
+<div id="cameraFlash"></div>
+<button id="burst" data-input="burst" aria-label="爆发氮气" hidden>
+  <b id="burstLabel"></b><span><i></i></span><small id="skill"></small>
+</button>
+<div id="target" hidden><b></b><i></i></div>
+<div id="damage"></div>
+<button id="fire" data-input="fire" aria-label="开火，按住连射" title="按住 J 连射">
+<svg viewBox="0 0 32 32"><circle cx="16" cy="16" r="11"/><path d="M16 1v9m0 12v9M1 16h9m12 0h9"/><circle cx="16" cy="16" r="1.7" fill="currentColor"/></svg>
+<span><strong id="weapon"></strong><span id="ammo"><i></i><i></i><i></i><i></i><i></i></span></span>
+</button>
+<div id="hitText"></div>
+<div class="meter"><div><strong id="speed">0</strong><div class="units"><b id="gear">1</b> KM/H</div></div>
+<div class="tank"><i id="nitro"></i></div><small>BOOST</small></div>
+<div id="touch">
+<div><button data-input="left">◀</button><button data-input="right">▶</button></div>
+<div><button data-input="boost">加速</button><button data-input="brake">刹车</button><button data-input="gas">油门</button></div>
+</div>
+<button class="icon" id="cameraBtn" aria-label="切换视角"><svg><use href="#camera"/></svg></button>
+</div>
+<div class="panel" id="dialog" hidden>
+<section>
+<div class="eyebrow"><i></i> STORM RUN</div><h2 id="title"></h2>
+<div id="summary"></div>
+<div id="keys"><div><kbd>B</kbd>按住回望</div><div><kbd>F</kbd>全屏</div><div><kbd>K</kbd>爆发氮气</div><div><kbd>T</kbd>切换赛事</div><div><kbd>N</kbd>底盘灯</div><div><kbd>M</kbd>静音</div><div><kbd>J</kbd>按住连射</div><div><kbd>Q</kbd>切换难度</div><div><kbd>W S</kbd>油门 / 刹车</div><div><kbd>A D</kbd>左右转向</div><div><kbd>Shift</kbd>氮气加速</div><div><kbd>空格</kbd>手刹漂移</div><div><kbd>C</kbd>切换视角</div><div><kbd>H</kbd>隐藏仪表</div><div><kbd>R</kbd>重新比赛</div><div><kbd>Esc</kbd>暂停 / 返回</div><div><kbd>1 – 5</kbd>选择关卡</div><div><kbd>V</kbd>切换车辆</div></div>
+<div id="combatHelp"><b>蓝色箭头</b> 加速并补充氮气　<em>黄黑条纹</em> 减速带<br>瞄准框会锁定前方车辆。每轮 5 发，打完自动装填。<br>中弹减速后有 2.35 秒保护。<br>追缉赛中跟车、漂移、贴身超车、测速达标或躲开钉带即可蓄能，蓄满后按 K 爆发。拉开 85 米可甩脱警车，被紧跟时低于 45 km/h 持续 4 秒将被截停。</div>
+<div class="choices"><button class="primary" id="accept"></button><button id="retry" hidden>重试</button><button id="back">返回选车</button></div>
+</section>
+</div>
+<div id="loader"><b>STORM <span>RUN</span></b><div id="status">正在准备赛道</div></div>
+<script type="module" src="main.js"></script>
+</body>
+</html>
